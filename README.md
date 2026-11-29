@@ -109,7 +109,7 @@ node inv.mjs prints-import <project> [<build_report.txt>]   # print list from a 
              "edit": [{ "ref": 4, "text": "Solder the LEDs" }] },
   "links": { "add": [{ "title": "Datasheet", "url": "https://…" }], "remove": [] },
   "needs": { "purpose": [{ "ref": 2, "text": "Lights the shade; 12 V strip, cut to 30 cm" }],
-             "buy": [{ "ref": 2, "where": "Local shop", "est_price": "8 USD", "link": "https://…" }],
+             "buy": [{ "ref": 2, "where": "Local shop", "est_price": "8 USD", "link": "https://…", "note": "cheaper as a 10-pack" }],
              "note": [{ "ref": 3, "text": "Reuse the screws from v1" }] },
   "status": "building", "notes_append": "2026-11-27: chose white LEDs" }
 ```
@@ -219,7 +219,7 @@ needs:
     match: { material: PETG, color: green }
     qty: 180
     unit: g
-    buy: { where: local shop, est_price: 20 USD }
+    buy: { where: local shop, est_price: 20 USD, link: https://example.com/petg, note: "2 kg cheaper at the other shop" }
 ```
 
 Planning fields are optional:

@@ -64,8 +64,10 @@ function check(projectPath, asJson) {
   if (buy.length) {
     console.log("\n## Shopping list\n");
     for (const r of buy) {
-      const extra = r.buy ? ` – ${Object.entries(r.buy).map(([k, v]) => `${k}: ${v}`).join(", ")}` : "";
+      const { note, ...where } = r.buy ?? {};
+      const extra = Object.keys(where).length ? ` – ${Object.entries(where).map(([k, v]) => `${k}: ${v}`).join(", ")}` : "";
       console.log(`- [ ] ${r.need}: ${r.qty - r.got} ${r.unit}${r.optional ? " (optional)" : ""}${extra}`);
+      if (note) console.log(String(note).split(/\r?\n/).map((l) => `  ${l}`).join("\n"));
     }
   }
   const unv = rows.filter((r) => r.unverified);

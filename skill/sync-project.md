@@ -118,7 +118,7 @@ Ask once: apply all, or which numbers to skip. Nothing is written before the use
   {"todos": {"done": [8], "add": ["Skriv ut v13 testceller A + B"], "edit": [{"ref": 9, "text": "…"}], "remove": []},
    "links": {"add": [{"title": "Datasheet IRLZ44N", "url": "https://…"}]},
    "needs": {"purpose": [{"ref": 7, "text": "Slår av och på en spiralmotor var (12 st), styrs från Megans pinnar; logiknivå så 5 V räcker."}],
-             "buy": [{"ref": "akryl", "where": "Clas Ohlson 34-1360", "est_price": "129 kr", "link": "https://…"}],
+             "buy": [{"ref": "akryl", "where": "Clas Ohlson 34-1360", "est_price": "129 kr", "link": "https://…", "note": "finns även på Kjell"}],
              "note": [{"ref": "spiral", "text": "Från Jula-kompostgallret; räkna hur många som räcker"}]},
    "status": "building", "notes_append": "2026-11-27: knappar Omron D2F valda"}
   EOF

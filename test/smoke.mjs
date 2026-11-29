@@ -108,6 +108,18 @@ try {
     r = await call("PUT", "/api/projects/lampa-v1.yaml", { project: { name: "Lampa v2", needs: proj.needs }, expect: proj.version });
     pj = await r.json(); assert.equal(pj.file, "lampa-v2.yaml");
     assert.ok(!existsSync(join(dir, "projects", "lampa-v1.yaml")), "renamed file");
+    // Shopping note per row: kept in buy.note, survives a round trip, shown by the CLI.
+    const noted = pj.state.projects.find((p) => p.file === "lampa-v2.yaml");
+    const withNote = noted.needs.map((n, i) => (i === 2 ? { ...n, buy: { ...(n.buy || {}), note: "https://shop.example/m3 – 49 kr\n10-pack" } } : n));
+    r = await call("PUT", "/api/projects/lampa-v2.yaml", { project: { name: noted.name, needs: withNote }, expect: noted.version });
+    assert.equal(r.status, 200);
+    pj = await r.json();
+    assert.equal(pj.state.projects.find((p) => p.file === "lampa-v2.yaml").rows[2].buy.note, "https://shop.example/m3 – 49 kr\n10-pack");
+    assert.match(run("check", "lampa-v2"), /- \[ \] Skruv: 4 pcs\n  https:\/\/shop\.example\/m3 – 49 kr\n  10-pack/);
+    // Clear it again so later tests see the need as before.
+    r = await call("PUT", "/api/projects/lampa-v2.yaml", { project: { name: noted.name, needs: noted.needs }, expect: pj.state.projects.find((p) => p.file === "lampa-v2.yaml").version });
+    pj = await r.json();
+    assert.equal(pj.state.projects.find((p) => p.file === "lampa-v2.yaml").rows[2].buy?.note, undefined, "note cleared");
     r = await call("POST", "/api/projects", { project: { name: "", needs: [{ name: "x" }] } });
     assert.equal(r.status, 400, "name + need description required");
     r = await call("POST", "/api/stock/adjust", { changes: [{ id: "petg-black", delta: -100 }, { id: "uno", set: { in_use: "Lampa v2" } }] });
@@ -187,6 +199,10 @@ try {
       /buy: Skruv -> Clas Ohlson · https:\/\/example.com\/m3\nnote: Kort -> Lånas från lampa v1/);
     let chk = JSON.parse(run("check", "lampa-v2", "--json")).rows;
     assert.deepEqual(chk[2].buy, { where: "Clas Ohlson", link: "https://example.com/m3" }); assert.equal(chk[0].note, "Lånas från lampa v1");
+    // Agents can set a shopping note too; the summary shows its first line and the other buy keys stay.
+    assert.match(upd(JSON.stringify({ needs: { buy: [{ ref: "skruv", note: "Kjell har 10-pack\nbilligare" }] } })), /buy: Skruv -> Clas Ohlson · https:\/\/example.com\/m3 · note: Kjell har 10-pack\n/);
+    assert.deepEqual(JSON.parse(run("check", "lampa-v2", "--json")).rows[2].buy, { where: "Clas Ohlson", link: "https://example.com/m3", note: "Kjell har 10-pack\nbilligare" });
+    assert.match(upd(JSON.stringify({ needs: { buy: [{ ref: "skruv", note: "" }] } })), /note removed/);
     upd(JSON.stringify({ needs: { buy: [{ ref: "skruv", where: "", est_price: "20 kr" }] } }));
     assert.deepEqual(JSON.parse(run("check", "lampa-v2", "--json")).rows[2].buy, { link: "https://example.com/m3", est_price: "20 kr" }, "empty clears, others kept");
     assert.ok(fails(JSON.stringify({ needs: { buy: [{ ref: "skruv", link: "javascript:x" }] } })), "http(s) buy links only");

@@ -8,7 +8,7 @@
 #       tags: [a, b]            item has all tags
 #       text: "uno"             substring of name/id
 #       specs: { thread: M3 }   each spec equal
-# Optional per need: name (readable label), qty, unit, optional: true, note, buy: { where, est_price, link }
+# Optional per need: name (readable label), qty, unit, optional: true, note, buy: { where, est_price, link, note }
 
 name: Automatic plant watering (example)
 needs:
