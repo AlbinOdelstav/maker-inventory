@@ -43,11 +43,31 @@ export function loadProjects(inv) {
   return readdirSync(PROJ_DIR).filter((f) => /\.ya?ml$/.test(f)).sort().map((f) => {
     const text = readFileSync(join(PROJ_DIR, f), "utf8");
     const proj = YAML.parse(text) ?? {};
-    return { file: f, name: proj.name ?? f, notes: proj.notes, needs: proj.needs ?? [], version: hash(text),
+    proj.needs = (proj.needs ?? []).map(withFoldedBuy);
+    return { file: f, name: proj.name ?? f, notes: proj.notes, needs: proj.needs, version: hash(text),
       status: proj.status, todos: proj.todos ?? [], links: proj.links ?? [], images: proj.images ?? [],
       drawings: proj.drawings ?? [], prints: proj.prints ?? [], print_report: proj.print_report ?? null, folder: proj.folder ?? null,
       example: f.startsWith("_"), rows: computeCheck(inv, proj) };
   }).sort((a, b) => a.example - b.example);
+}
+
+// ---------- shopping note ----------
+// What to know when buying a need is one free note (shop, price, links, anything), editable as a whole
+// in the app. Older files and agents may still give buy.where / est_price / link: they are folded into
+// the note (shop · price, then the link, then the old note) so nothing is hidden or uneditable.
+export function foldBuy(buy) {
+  if (!buy || typeof buy !== "object") return undefined;
+  const s = (v) => String(v ?? "").trim();
+  const note = s(buy.note);
+  const lines = [[s(buy.where), s(buy.est_price)].filter(Boolean).join(" · "), s(buy.link)].filter((l) => l && !note.includes(l));
+  const all = [...lines, note].filter(Boolean).join("\n");
+  return all ? { note: all } : undefined;
+}
+function withFoldedBuy(n) {
+  if (!n || typeof n !== "object" || !("buy" in n)) return n;
+  const { buy, ...rest } = n;
+  const b = foldBuy(buy);
+  return b ? { ...rest, buy: b } : rest;
 }
 
 // ---------- matching ----------
@@ -141,7 +161,7 @@ export function computeCheck(inv, proj) {
     const unit = need.unit ?? (cands[0] ? unitOf(cands[0]) : need.match?.material ? "g" : "pcs");
     const alternatives = status !== "OK" && need.match ? findAlternatives(inv, need.match, cands) : [];
     rows.push({ need: describe(need), qty, unit, got, status, from, alternatives,
-      unverified: from.some((f) => !f.verified), optional: !!need.optional, buy: need.buy, note: need.note,
+      unverified: from.some((f) => !f.verified), optional: !!need.optional, buy: foldBuy(need.buy), note: need.note,
       purpose: need.purpose, match: need.match, id: need.id });
   }
   return rows;
@@ -404,10 +424,8 @@ function cleanNeed(raw) {
     if (Object.keys(c).length) n.match = orderKeys(c, MATCH_ORDER);
   }
   if (n.unit) n.unit = canon(VOCAB.units, n.unit) ?? n.unit;
-  if (raw.buy && typeof raw.buy === "object") {
-    const b = Object.fromEntries(Object.entries(raw.buy).filter(([, v]) => str(v)).map(([k, v]) => [k, str(v)]));
-    if (Object.keys(b).length) n.buy = orderKeys(b, ["where", "est_price", "link", "note"]);
-  }
+  const buy = foldBuy(raw.buy);
+  if (buy) n.buy = buy;
   return orderKeys(n, NEED_ORDER);
 }
 
@@ -673,18 +691,15 @@ export function updateProjectPlan({ file, patch, expect, dryRun = false }) {
     const v = String(text ?? "").trim();
     if ((needs[i].purpose ?? "") !== v) { changes.push(`purpose: ${needs[i].name ?? needs[i].id} -> ${v || "(none)"}`); if (v) needs[i].purpose = v; else delete needs[i].purpose; }
   }
-  // Where to buy a need: needs.buy [{ ref, where, est_price, link, note }]; given keys are set, "" clears one.
-  for (const { ref, ...b } of p.needs?.buy ?? []) {
+  // Shopping note of a need: needs.buy [{ ref, note }] replaces it ("" clears it). where / est_price / link
+  // are still accepted and added to the top of the note, unless the note already says them.
+  for (const { ref, note, ...old } of p.needs?.buy ?? []) {
     const i = find(needs.map((n) => ({ name: n.name ?? n.id ?? "" })), ref, "name", "need");
-    const buy = { ...(needs[i].buy ?? {}) };
-    for (const k of ["where", "est_price", "link", "note"]) if (b[k] !== undefined) { const v = String(b[k] ?? "").trim(); if (v) buy[k] = v; else delete buy[k]; }
-    if (buy.link && !/^https?:\/\/\S+$/i.test(buy.link)) throw new InputError(`buy link must start with http:// or https://: ${buy.link}`);
-    if (JSON.stringify(buy) !== JSON.stringify(needs[i].buy ?? {})) {
-      const said = [buy.where, buy.est_price, buy.link].filter(Boolean);
-      if ((buy.note ?? "") !== (needs[i].buy?.note ?? "")) said.push(buy.note ? `note: ${buy.note.split(/\r?\n/)[0]}` : "note removed");
-      changes.push(`buy: ${needs[i].name ?? needs[i].id} -> ${said.join(" · ") || "(none)"}`);
-      if (Object.keys(buy).length) needs[i].buy = buy; else delete needs[i].buy;
-    }
+    if (old.link && !/^https?:\/\/\S+$/i.test(String(old.link).trim())) throw new InputError(`buy link must start with http:// or https://: ${old.link}`);
+    const before = foldBuy(needs[i].buy)?.note ?? "";
+    const after = foldBuy({ ...old, note: note !== undefined ? note : before })?.note ?? "";
+    if (after !== before) changes.push(`buy: ${needs[i].name ?? needs[i].id} -> ${after ? `note: ${after.split(/\r?\n/)[0]}${after.includes("\n") ? " …" : ""}` : "note removed"}`);
+    if (after) needs[i].buy = { note: after }; else delete needs[i].buy;
   }
   // A need's note: needs.note [{ ref, text }] replaces it ("" clears it).
   for (const { ref, text } of p.needs?.note ?? []) {

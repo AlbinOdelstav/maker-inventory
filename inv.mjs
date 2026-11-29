@@ -64,10 +64,9 @@ function check(projectPath, asJson) {
   if (buy.length) {
     console.log("\n## Shopping list\n");
     for (const r of buy) {
-      const { note, ...where } = r.buy ?? {};
-      const extra = Object.keys(where).length ? ` – ${Object.entries(where).map(([k, v]) => `${k}: ${v}`).join(", ")}` : "";
-      console.log(`- [ ] ${r.need}: ${r.qty - r.got} ${r.unit}${r.optional ? " (optional)" : ""}${extra}`);
-      if (note) console.log(String(note).split(/\r?\n/).map((l) => `  ${l}`).join("\n"));
+      const note = r.buy?.note;
+      console.log(`- [ ] ${r.need}: ${r.qty - r.got} ${r.unit}${r.optional ? " (optional)" : ""}`);
+      if (note)console.log(String(note).split(/\r?\n/).map((l) => `  ${l}`).join("\n"));
     }
   }
   const unv = rows.filter((r) => r.unverified);
@@ -169,7 +168,11 @@ function projectShow(q, asJson) {
   if (!p.links.length) console.log("(none)");
   console.log(`\n## Needs: ${count("OK")} in stock, ${count("SHORT")} short, ${count("MISSING")} missing (details: check ${p.file.replace(/\.ya?ml$/, "")})`);
   const mark = { OK: "ok ", SHORT: "½  ", MISSING: "-  " };
-  p.rows.forEach((r, i) => console.log(`${String(i + 1).padStart(3)}. ${mark[r.status]}${r.need}${r.purpose ? `  – ${r.purpose}` : "  (purpose not given)"}`));
+  p.rows.forEach((r, i) => {
+    console.log(`${String(i + 1).padStart(3)}. ${mark[r.status]}${r.need}${r.purpose ? `  – ${r.purpose}` : "  (purpose not given)"}`);
+    // The shopping note, so an agent sees what it would replace with project-update needs.buy.
+    if (r.buy?.note) console.log(r.buy.note.split(/\r?\n/).map((l, j) => `       ${j ? "     " : "buy: "}${l}`).join("\n"));
+  });
   if (p.prints.length) {
     const all = p.prints.reduce((a, x) => a + x.qty, 0), done = p.prints.reduce((a, x) => a + x.done, 0);
     console.log(`\n## Printed parts: ${done}/${all}${p.print_report ? `  (from ${p.print_report})` : ""}`);

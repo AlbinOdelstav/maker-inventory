@@ -194,18 +194,28 @@ try {
     assert.equal(JSON.parse(run("check", "lampa-v2", "--json")).rows[2].purpose, "Fäster foten");
     assert.match(run("check", "lampa-v2"), /for: Fäster foten/);
     assert.ok(fails(JSON.stringify({ needs: { purpose: [{ ref: 9, text: "x" }] } })), "unknown need number");
-    // Where to buy and a note, per need.
-    assert.match(upd(JSON.stringify({ needs: { buy: [{ ref: "skruv", where: "Clas Ohlson", link: "https://example.com/m3" }], note: [{ ref: 1, text: "Lånas från lampa v1" }] } })),
-      /buy: Skruv -> Clas Ohlson · https:\/\/example.com\/m3\nnote: Kort -> Lånas från lampa v1/);
+    // Shopping note and own note, per need. The shopping note is one text; it replaces the old one.
+    assert.match(upd(JSON.stringify({ needs: { buy: [{ ref: "skruv", note: "Kjell har 10-pack\nbilligare" }], note: [{ ref: 1, text: "Lånas från lampa v1" }] } })),
+      /buy: Skruv -> note: Kjell har 10-pack …\nnote: Kort -> Lånas från lampa v1/);
     let chk = JSON.parse(run("check", "lampa-v2", "--json")).rows;
-    assert.deepEqual(chk[2].buy, { where: "Clas Ohlson", link: "https://example.com/m3" }); assert.equal(chk[0].note, "Lånas från lampa v1");
-    // Agents can set a shopping note too; the summary shows its first line and the other buy keys stay.
-    assert.match(upd(JSON.stringify({ needs: { buy: [{ ref: "skruv", note: "Kjell har 10-pack\nbilligare" }] } })), /buy: Skruv -> Clas Ohlson · https:\/\/example.com\/m3 · note: Kjell har 10-pack\n/);
-    assert.deepEqual(JSON.parse(run("check", "lampa-v2", "--json")).rows[2].buy, { where: "Clas Ohlson", link: "https://example.com/m3", note: "Kjell har 10-pack\nbilligare" });
-    assert.match(upd(JSON.stringify({ needs: { buy: [{ ref: "skruv", note: "" }] } })), /note removed/);
-    upd(JSON.stringify({ needs: { buy: [{ ref: "skruv", where: "", est_price: "20 kr" }] } }));
-    assert.deepEqual(JSON.parse(run("check", "lampa-v2", "--json")).rows[2].buy, { link: "https://example.com/m3", est_price: "20 kr" }, "empty clears, others kept");
+    assert.deepEqual(chk[2].buy, { note: "Kjell har 10-pack\nbilligare" }); assert.equal(chk[0].note, "Lånas från lampa v1");
+    assert.match(run("project", "lampa-v2"), /buy: Kjell har 10-pack\n\s+billigare/, "project shows the shopping note to agents");
+    // The old keys (where, est_price, link) still work: they go to the top of the note, once.
+    upd(JSON.stringify({ needs: { buy: [{ ref: "skruv", where: "Clas Ohlson", est_price: "20 kr", link: "https://example.com/m3" }] } }));
+    assert.deepEqual(JSON.parse(run("check", "lampa-v2", "--json")).rows[2].buy, { note: "Clas Ohlson · 20 kr\nhttps://example.com/m3\nKjell har 10-pack\nbilligare" });
+    assert.doesNotMatch(upd(JSON.stringify({ needs: { buy: [{ ref: "skruv", link: "https://example.com/m3" }] } })), /buy:/, "a link already in the note is not added again");
     assert.ok(fails(JSON.stringify({ needs: { buy: [{ ref: "skruv", link: "javascript:x" }] } })), "http(s) buy links only");
+    assert.match(upd(JSON.stringify({ needs: { buy: [{ ref: "skruv", note: "" }] } })), /note removed/);
+    assert.equal(JSON.parse(run("check", "lampa-v2", "--json")).rows[2].buy, undefined);
+    // Files that still have the old keys are shown as one note, and saved that way.
+    const legacy = join(dir, "projects", "legacy.yaml");
+    writeFileSync(legacy, "name: Legacy\nneeds:\n  - name: Akryl\n    match: { text: akryl }\n    buy: { where: Clas Ohlson 34-1360, est_price: 89.90 SEK, link: https://example.com/akryl, note: finns på Kjell }\n");
+    assert.deepEqual(JSON.parse(run("check", "legacy", "--json")).rows[0].buy, { note: "Clas Ohlson 34-1360 · 89.90 SEK\nhttps://example.com/akryl\nfinns på Kjell" });
+    const lp = (await (await call("GET", "/api/state")).json()).projects.find((p) => p.file === "legacy.yaml");
+    assert.deepEqual(lp.needs[0].buy, { note: "Clas Ohlson 34-1360 · 89.90 SEK\nhttps://example.com/akryl\nfinns på Kjell" }, "the app gets the folded note");
+    assert.equal((await call("PUT", "/api/projects/legacy.yaml", { project: { name: lp.name, needs: lp.needs }, expect: lp.version })).status, 200);
+    assert.doesNotMatch(readFileSync(legacy, "utf8"), /where:|est_price:|link:/, "saved without the old keys");
+    assert.equal((await call("DELETE", "/api/projects/legacy.yaml", { expect: (await (await call("GET", "/api/state")).json()).projects.find((p) => p.file === "legacy.yaml").version })).status, 200);
 
     // The sync reminder hook: settings.json is merged, never overwritten, and the hook only speaks
     // for sessions in a project's folder that made progress.

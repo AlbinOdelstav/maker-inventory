@@ -8,7 +8,7 @@
 #       tags: [a, b]            item has all tags
 #       text: "uno"             substring of name/id
 #       specs: { thread: M3 }   each spec equal
-# Optional per need: name (readable label), qty, unit, optional: true, note, buy: { where, est_price, link, note }
+# Optional per need: name (readable label), qty, unit, optional: true, note, buy: { note } (shopping note: shop, price, links)
 
 name: Automatic plant watering (example)
 needs:
@@ -18,7 +18,7 @@ needs:
   - name: Capacitive soil moisture sensor
     match: { category: sensor, tags: [soil-moisture] }
     qty: 1
-    buy: { where: any electronics shop, est_price: 4 USD }
+    buy: { note: "Any electronics shop · 4 USD" }
   - name: Small 5V water pump
     match: { category: motor, tags: [pump] }
     qty: 1
