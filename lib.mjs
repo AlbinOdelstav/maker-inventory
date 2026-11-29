@@ -55,13 +55,28 @@ export function loadProjects(inv) {
 // What to know when buying a need is one free note (shop, price, links, anything), editable as a whole
 // in the app. Older files and agents may still give buy.where / est_price / link: they are folded into
 // the note (shop · price, then the link, then the old note) so nothing is hidden or uneditable.
+// buy.price is separate: a number, what buying the row would cost, so the shopping list can add it up.
+// A price in a file that is not a number is moved to the top of the note instead of being lost.
 export function foldBuy(buy) {
   if (!buy || typeof buy !== "object") return undefined;
   const s = (v) => String(v ?? "").trim();
   const note = s(buy.note);
-  const lines = [[s(buy.where), s(buy.est_price)].filter(Boolean).join(" · "), s(buy.link)].filter((l) => l && !note.includes(l));
+  let price; try { price = parsePrice(buy.price); } catch { price = undefined; }
+  const badPrice = price === undefined && s(buy.price) ? s(buy.price) : "";
+  const lines = [[s(buy.where), s(buy.est_price), badPrice].filter(Boolean).join(" · "), s(buy.link)].filter((l) => l && !note.includes(l));
   const all = [...lines, note].filter(Boolean).join("\n");
-  return all ? { note: all } : undefined;
+  const out = { ...(all ? { note: all } : {}), ...(price !== undefined ? { price } : {}) };
+  return Object.keys(out).length ? out : undefined;
+}
+// A price from the app or an agent: 49, "49,90", "49.90 kr", "1 299 kr". Empty or null -> undefined.
+// Anything else that is not a non-negative number is an error, so a typo never turns into 0.
+export function parsePrice(v) {
+  if (v === undefined || v === null || v === "") return undefined;
+  if (typeof v === "number") { if (Number.isFinite(v) && v >= 0) return Math.round(v * 100) / 100; throw new InputError(`bad price: ${v}`); }
+  const t = String(v).trim().replace(/[\s ]/g, "").replace(/(kr|sek|usd|eur|\$|€|:-)$/i, "").replace(",", ".");
+  if (t === "") return undefined;
+  if (!/^\d+(\.\d+)?$/.test(t)) throw new InputError(`bad price: ${v}`);
+  return Math.round(Number(t) * 100) / 100;
 }
 function withFoldedBuy(n) {
   if (!n || typeof n !== "object" || !("buy" in n)) return n;
@@ -533,6 +548,7 @@ function cleanNeed(raw) {
     if (Object.keys(c).length) n.match = orderKeys(c, MATCH_ORDER);
   }
   if (n.unit) n.unit = canon(VOCAB.units, n.unit) ?? n.unit;
+  if (raw.buy && typeof raw.buy === "object") parsePrice(raw.buy.price); // a typed price that is not a number is an error
   const buy = foldBuy(raw.buy);
   if (buy) n.buy = buy;
   return orderKeys(n, NEED_ORDER);
@@ -823,13 +839,18 @@ export function updateProjectPlan({ file, patch, expect, dryRun = false }) {
   }
   // Shopping note of a need: needs.buy [{ ref, note }] replaces it ("" clears it). where / est_price / link
   // are still accepted and added to the top of the note, unless the note already says them.
-  for (const { ref, note, ...old } of p.needs?.buy ?? []) {
+  // price sets what buying the row costs (a number; "" or null clears it). Left out, it is kept.
+  for (const { ref, note, price, ...old } of p.needs?.buy ?? []) {
     const i = find(needs.map((n) => ({ name: n.name ?? n.id ?? "" })), ref, "name", "need");
     if (old.link && !/^https?:\/\/\S+$/i.test(String(old.link).trim())) throw new InputError(`buy link must start with http:// or https://: ${old.link}`);
-    const before = foldBuy(needs[i].buy)?.note ?? "";
+    const was = foldBuy(needs[i].buy) ?? {}, name = needs[i].name ?? needs[i].id;
+    const before = was.note ?? "";
     const after = foldBuy({ ...old, note: note !== undefined ? note : before })?.note ?? "";
-    if (after !== before) changes.push(`buy: ${needs[i].name ?? needs[i].id} -> ${after ? `note: ${after.split(/\r?\n/)[0]}${after.includes("\n") ? " …" : ""}` : "note removed"}`);
-    if (after) needs[i].buy = { note: after }; else delete needs[i].buy;
+    if (after !== before) changes.push(`buy: ${name} -> ${after ? `note: ${after.split(/\r?\n/)[0]}${after.includes("\n") ? " …" : ""}` : "note removed"}`);
+    const pr = price !== undefined ? parsePrice(price) : was.price;
+    if (pr !== was.price) changes.push(`price: ${name} -> ${pr ?? "(none)"}`);
+    const b = { ...(after ? { note: after } : {}), ...(pr !== undefined ? { price: pr } : {}) };
+    if (Object.keys(b).length) needs[i].buy = b; else delete needs[i].buy;
   }
   // A need's note: needs.note [{ ref, text }] replaces it ("" clears it).
   for (const { ref, text } of p.needs?.note ?? []) {

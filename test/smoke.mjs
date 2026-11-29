@@ -116,6 +116,16 @@ try {
     pj = await r.json();
     assert.equal(pj.state.projects.find((p) => p.file === "lampa-v2.yaml").rows[2].buy.note, "https://shop.example/m3 – 49 kr\n10-pack");
     assert.match(run("check", "lampa-v2"), /- \[ \] Skruv: 4 pcs\n  https:\/\/shop\.example\/m3 – 49 kr\n  10-pack/);
+    // A price from the app is saved as a number next to the note; one that is not a number is refused.
+    const cur2 = pj.state.projects.find((p) => p.file === "lampa-v2.yaml");
+    const priced = cur2.needs.map((n, i) => (i === 2 ? { ...n, buy: { ...n.buy, price: 129.5 } } : n));
+    r = await call("PUT", "/api/projects/lampa-v2.yaml", { project: { name: cur2.name, needs: priced }, expect: cur2.version });
+    assert.equal(r.status, 200); pj = await r.json();
+    assert.deepEqual(pj.state.projects.find((p) => p.file === "lampa-v2.yaml").rows[2].buy, { note: "https://shop.example/m3 – 49 kr\n10-pack", price: 129.5 });
+    assert.match(readFileSync(join(dir, "projects", "lampa-v2.yaml"), "utf8"), /price: 129\.5/);
+    const cur3 = pj.state.projects.find((p) => p.file === "lampa-v2.yaml");
+    r = await call("PUT", "/api/projects/lampa-v2.yaml", { project: { name: cur3.name, needs: cur3.needs.map((n, i) => (i === 2 ? { ...n, buy: { ...n.buy, price: "x" } } : n)) }, expect: cur3.version });
+    assert.equal(r.status, 400, "bad price refused");
     // Clear it again so later tests see the need as before.
     r = await call("PUT", "/api/projects/lampa-v2.yaml", { project: { name: noted.name, needs: noted.needs }, expect: pj.state.projects.find((p) => p.file === "lampa-v2.yaml").version });
     pj = await r.json();
@@ -207,12 +217,27 @@ try {
     assert.ok(fails(JSON.stringify({ needs: { buy: [{ ref: "skruv", link: "javascript:x" }] } })), "http(s) buy links only");
     assert.match(upd(JSON.stringify({ needs: { buy: [{ ref: "skruv", note: "" }] } })), /note removed/);
     assert.equal(JSON.parse(run("check", "lampa-v2", "--json")).rows[2].buy, undefined);
+    // Price per need: a number, kept apart from the note, added up on the shopping list.
+    assert.match(upd(JSON.stringify({ needs: { buy: [{ ref: "skruv", price: "49,90 kr" }] } })), /price: Skruv -> 49\.9/);
+    assert.deepEqual(JSON.parse(run("check", "lampa-v2", "--json")).rows[2].buy, { price: 49.9 });
+    assert.doesNotMatch(upd(JSON.stringify({ needs: { buy: [{ ref: "skruv", note: "Kjell" }] } })), /price:/, "a note alone keeps the price");
+    assert.deepEqual(JSON.parse(run("check", "lampa-v2", "--json")).rows[2].buy, { note: "Kjell", price: 49.9 });
+    assert.match(run("check", "lampa-v2"), /- \[ \] Skruv: 4 pcs – 49\.9\n  Kjell[\s\S]*Total: 49\.9\n$/);
+    assert.match(run("project", "lampa-v2"), /price: 49\.9/);
+    assert.ok(fails(JSON.stringify({ needs: { buy: [{ ref: "skruv", price: "billigt" }] } })), "a price must be a number");
+    assert.match(upd(JSON.stringify({ needs: { buy: [{ ref: "skruv", price: "", note: "" }] } })), /price: Skruv -> \(none\)/);
+    assert.equal(JSON.parse(run("check", "lampa-v2", "--json")).rows[2].buy, undefined);
     // Files that still have the old keys are shown as one note, and saved that way.
     const legacy = join(dir, "projects", "legacy.yaml");
     writeFileSync(legacy, "name: Legacy\nneeds:\n  - name: Akryl\n    match: { text: akryl }\n    buy: { where: Clas Ohlson 34-1360, est_price: 89.90 SEK, link: https://example.com/akryl, note: finns på Kjell }\n");
     assert.deepEqual(JSON.parse(run("check", "legacy", "--json")).rows[0].buy, { note: "Clas Ohlson 34-1360 · 89.90 SEK\nhttps://example.com/akryl\nfinns på Kjell" });
     const lp = (await (await call("GET", "/api/state")).json()).projects.find((p) => p.file === "legacy.yaml");
     assert.deepEqual(lp.needs[0].buy, { note: "Clas Ohlson 34-1360 · 89.90 SEK\nhttps://example.com/akryl\nfinns på Kjell" }, "the app gets the folded note");
+    // A hand-written price that is not a number is not lost: it goes to the top of the note.
+    const odd = join(dir, "projects", "odd-price.yaml");
+    writeFileSync(odd, "name: Odd\nneeds:\n  - name: Akryl\n    match: { text: akryl }\n    buy: { price: ca 100, note: x }\n  - name: Lim\n    match: { text: lim }\n    buy: { price: 35 }\n");
+    assert.deepEqual(JSON.parse(run("check", "odd-price", "--json")).rows.map((r) => r.buy), [{ note: "ca 100\nx" }, { price: 35 }]);
+    rmSync(odd);
     assert.equal((await call("PUT", "/api/projects/legacy.yaml", { project: { name: lp.name, needs: lp.needs }, expect: lp.version })).status, 200);
     assert.doesNotMatch(readFileSync(legacy, "utf8"), /where:|est_price:|link:/, "saved without the old keys");
     assert.equal((await call("DELETE", "/api/projects/legacy.yaml", { expect: (await (await call("GET", "/api/state")).json()).projects.find((p) => p.file === "legacy.yaml").version })).status, 200);

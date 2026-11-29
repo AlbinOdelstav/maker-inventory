@@ -65,9 +65,11 @@ function check(projectPath, asJson) {
     console.log("\n## Shopping list\n");
     for (const r of buy) {
       const note = r.buy?.note;
-      console.log(`- [ ] ${r.need}: ${r.qty - r.got} ${r.unit}${r.optional ? " (optional)" : ""}`);
+      console.log(`- [ ] ${r.need}: ${r.qty - r.got} ${r.unit}${r.optional ? " (optional)" : ""}${r.buy?.price !== undefined ? ` – ${r.buy.price}` : ""}`);
       if (note)console.log(String(note).split(/\r?\n/).map((l) => `  ${l}`).join("\n"));
     }
+    const priced = buy.filter((r) => r.buy?.price !== undefined);
+    if (priced.length) console.log(`\nTotal: ${Math.round(priced.reduce((a, r) => a + r.buy.price, 0) * 100) / 100}${priced.length < buy.length ? ` (${priced.length} of ${buy.length} rows have a price)` : ""}`);
   }
   const unv = rows.filter((r) => r.unverified);
   if (unv.length) console.log(`\n⚠ ${unv.length} row(s) rely on unverified items – check the drawer before trusting them.`);
@@ -171,6 +173,7 @@ function projectShow(q, asJson) {
   p.rows.forEach((r, i) => {
     console.log(`${String(i + 1).padStart(3)}. ${mark[r.status]}${r.need}${r.purpose ? `  – ${r.purpose}` : "  (purpose not given)"}`);
     // The shopping note, so an agent sees what it would replace with project-update needs.buy.
+    if (r.buy?.price !== undefined) console.log(`       price: ${r.buy.price}`);
     if (r.buy?.note) console.log(r.buy.note.split(/\r?\n/).map((l, j) => `       ${j ? "     " : "buy: "}${l}`).join("\n"));
   });
   if (p.prints.length) {

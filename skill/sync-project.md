@@ -118,7 +118,7 @@ Ask once: apply all, or which numbers to skip. Nothing is written before the use
   {"todos": {"done": [8], "add": ["Skriv ut v13 testceller A + B"], "edit": [{"ref": 9, "text": "…"}], "remove": []},
    "links": {"add": [{"title": "Datasheet IRLZ44N", "url": "https://…"}]},
    "needs": {"purpose": [{"ref": 7, "text": "Slår av och på en spiralmotor var (12 st), styrs från Megans pinnar; logiknivå så 5 V räcker."}],
-             "buy": [{"ref": "akryl", "note": "Clas Ohlson 34-1360 · 129 kr\nhttps://…\nfinns även på Kjell"}],
+             "buy": [{"ref": "akryl", "note": "Clas Ohlson 34-1360\nhttps://…\nfinns även på Kjell", "price": 129}],
              "note": [{"ref": "spiral", "text": "Från Jula-kompostgallret; räkna hur många som räcker"}]},
    "status": "building", "notes_append": "2026-11-27: knappar Omron D2F valda"}
   EOF
@@ -128,7 +128,9 @@ Ask once: apply all, or which numbers to skip. Nothing is written before the use
   `buy` replaces a need's shopping note: one free text with the shop, price, product links and
   anything else worth knowing when buying ("" clears it). The user edits the same note in the
   shopping list, so keep what is still true from the old note (`project` shows it) and add to it;
-  use it when the session found the right product page. `note` replaces a need's own note.
+  use it when the session found the right product page. `price` is what buying the row would cost,
+  a plain number in the user's currency ("" clears it); the shopping list adds the prices up, so set
+  it only for a real price the session found, never a guess. `note` replaces a need's own note.
 
   Add `--dry-run` first if the change list is long. It refuses if the file changed meanwhile:
   then read it again and redo the step.

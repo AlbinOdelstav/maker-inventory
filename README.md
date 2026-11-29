@@ -112,13 +112,14 @@ node inv.mjs prints-import <project> [<build_report.txt>]   # print list from a 
              "edit": [{ "ref": 4, "text": "Solder the LEDs" }] },
   "links": { "add": [{ "title": "Datasheet", "url": "https://…" }], "remove": [] },
   "needs": { "purpose": [{ "ref": 2, "text": "Lights the shade; 12 V strip, cut to 30 cm" }],
-             "buy": [{ "ref": 2, "note": "Local shop · 8 USD\nhttps://…\ncheaper as a 10-pack" }],
+             "buy": [{ "ref": 2, "note": "Local shop\nhttps://…\ncheaper as a 10-pack", "price": 8 }],
              "note": [{ "ref": 3, "text": "Reuse the screws from v1" }] },
   "status": "building", "notes_append": "2026-11-27: chose white LEDs" }
 ```
 
 Needs are referred to by their number in `project`'s Needs list, or a unique part of the name.
-`buy` replaces the need's shopping note ("" clears it); `note` replaces the need's own note.
+`buy` replaces the need's shopping note ("" clears it) and sets `price`, what buying the row costs
+(a number, "" clears it; left out, it is kept). `note` replaces the need's own note.
 
 `<project>` is a file in `projects/` (with or without `.yaml`), an example name such as
 `plant-watering`, or a path.
@@ -223,7 +224,7 @@ needs:
     match: { material: PETG, color: green }
     qty: 180
     unit: g
-    buy: { note: "Local shop · 20 USD, https://example.com/petg" }   # shopping note: shop, price, links, anything
+    buy: { note: "Local shop, https://example.com/petg", price: 20 }   # shopping note (shop, links, anything) + what it costs
 ```
 
 Planning fields are optional:
