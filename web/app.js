@@ -24,7 +24,7 @@ const I18N = {
     "proj.need": "Need", "proj.qty": "Qty", "proj.have": "Have", "proj.from": "From stock", "proj.notes": "Notes",
     "proj.needsTitle": "What it needs", "dr.title": "Drawings", "dr.none": "No drawings yet. Add an SVG (a schematic, a board layout, an assembly view) by its path; it is read from where it is, so a redrawn file shows up as it is.", "dr.title.ph": "Title (e.g. Schematic)", "dr.file.ph": "Path to an .svg file", "dr.add": "Add drawing", "dr.remove": "Remove", "dr.reload": "Reload the drawing", "dr.have": "in stock", "dr.short": "too few", "dr.missing": "to buy", "dr.zoomIn": "Zoom in", "dr.zoomOut": "Zoom out", "dr.map": "Link parts", "dr.map.done": "Done linking", "dr.map.hint": "Click labels in the drawing and choose which need they are", "dr.map.how": "Click a label in the drawing (dashed boxes) to link it to a need. Click a coloured frame to change or remove its link.", "dr.map.for": "\"{label}\" is", "dr.link": "Link", "dr.unmap": "Remove link", "dr.linked": "{n} of {m} links point at a need", "dr.loading": "Loading the drawing…", "dr.liveOnly": "Drawings are shown in the app (node inv.mjs app), not in the snapshot.", "dr.bad": "This file is not a valid SVG drawing.", "dr.tip.go": "Click to see this need", "dr.tip.unmap": "Click to change the link", "dr.tip.map": "Click to link it to a need", "dr.show": "Show in drawing", "pr.title": "Printed parts", "pr.summary": "{a} of {b} printed · {g} g of {all} g left to print", "pr.part": "Part", "pr.size": "Size (mm)", "pr.each": "Each", "pr.printed": "Printed", "pr.left": "Left", "pr.f.left": "To print", "pr.f.done": "Printed", "pr.f.all": "All", "pr.none": "No print list yet. Read it from a CAD build report (its PRINT LIST), or add parts by hand.", "pr.allDone": "Everything is printed.", "pr.noneDone": "Nothing printed yet.", "pr.report.ph": "Path to a build report with a PRINT LIST", "pr.import": "Read print list", "pr.reimport": "Read again", "pr.imported": "Print list read: {n} parts", "pe.folder": "Project folder", "pe.folder.ph": "e.g. C:\\Users\\you\\Documents\\Cad\\lamp", "pe.folder.hint": "Where the project's own files are (CAD, BOM, notes). Agents read them when they sync the project, and the sync reminder knows sessions there belong to this project.", "proj.folder": "Folder", "nd.toggle": "Show details", "nd.purpose": "What it is for", "nd.nopurpose": "Not described yet. Add it under Edit, or let an agent fill it in with /sync-project.", "nd.note": "Note", "nd.matches": "Counts as a match", "nd.item": "Specific item", "nd.from": "From stock", "nd.none": "Nothing in stock yet", "nd.expandAll": "Show all details", "nd.collapseAll": "Hide details", "pe.purpose": "What it is for", "pe.purpose.ph": "e.g. drives one coil motor per cell, switched by the Mega", "ps.label": "Status", "ps.none": "No status", "ps.idea": "Idea", "ps.planning": "Planning", "ps.building": "Building", "ps.done": "Done", "ps.paused": "Paused", "pl.todo": "To do", "pl.todo.ph": "Add a task and press Enter", "pl.todo.none": "No tasks yet.", "pl.showDone": "Show done ({n})", "pl.hideDone": "Hide done", "pl.links": "Links", "pl.link.title": "Title (optional)", "pl.links.none": "No links yet: the CAD model, a guide, a shop page …", "pl.badUrl": "Links must start with http:// or https://", "pl.add": "Add", "pl.remove": "Remove", "pl.images": "Pictures", "pl.images.add": "Add pictures", "pl.images.none": "Drop pictures here, paste one with Ctrl+V or click Add pictures. PNG, JPG, WebP or GIF up to 8 MB.", "pl.images.empty": "No pictures.", "pl.images.big": "{n} is larger than 8 MB", "pl.images.type": "{n} is not a PNG, JPG, WebP or GIF", "pl.images.added": "Pictures added: {n}", "pl.caption": "Caption", "pl.caption.ph": "Add a caption", "pl.delete": "Delete picture", "pl.confirm": "Click again to delete", "pl.prev": "Previous", "pl.next": "Next",
     "f.cad": "CAD component", "f.cad.hint": "Id of a file in the CAD library. The dimensions below are read from it.", "cad.title": "CAD dimensions", "cad.none": "No CAD dimensions yet.", "cad.nofile": "There is no {id}.yaml in {dir}.", "cad.suggest": "{id}.yaml lists this item.", "cad.use": "Link it", "cad.dim": "Dimension", "cad.value": "Value", "cad.src": "Source", "cad.ref": "Ref", "cad.confirm": "Measure on your own part if a check asks:", "cad.count": "{n} dimensions · {file}", "cad.readonly": "Read-only here. Edit the library file to change them.", "cad.error": "Could not read {file}: {e}", "cad.missing": "No CAD dimensions", "cad.sources": "Sources", "cad.nolink": "No link given in the library file", "cad.nosources": "The library file names no sources.", "cad.nosrc": "No source given", "cad.unknownRef": "Source \"{ref}\" is not listed", "cad.link": "Source", "cad.missingCount": "{n} values have no source you can check.", "cad.legend": "What the labels mean", "cad.read": "read {d}", "cad.frame": "Coordinate system", "cad.about": "About these values", "cad.other": "Other", "src.MEASURED": "Measured on the real part", "src.DRAWING": "Read off the maker's dimensioned drawing or CAD/board file", "src.DATASHEET": "From the maker's datasheet, or a standard value (e.g. 1.6 mm boards)", "src.STEP": "From a manufacturer 3D model", "src.DISTRIBUTOR": "From a shop or distributor page", "src.COMMUNITY": "Typical value from forums, other people's models or measurements; not checked for this part", "src.SCALED": "Measured off a picture", "src.ASSUMED": "Guess", "st.cad": "CAD library", "st.cad.hint": "Dimension files for bought parts, linked from items with cad_component. Set MAKER_CAD_LIBRARY to use another folder.", "st.cad.count": "{n} component files · {l} linked items", "st.cad.warn": "{n} warnings", "st.cad.nodir": "Folder not found", "st.cad.show": "Items without CAD dimensions",
-    "proj.shop": "Shopping list", "proj.copy": "Copy as Markdown", "proj.copied": "Shopping list copied", "proj.nothing": "Nothing to buy. You have everything.", "sh.note": "Shopping note", "sh.note.add": "Note", "sh.note.edit": "Edit note", "sh.note.hint": "Save a shop link, price or other note for this row", "sh.note.ph": "e.g. https://shop.example/item – 49 kr, 2-pack", "sh.note.keys": "Ctrl+Enter saves · Esc cancels", "sh.note.click": "Click to edit the note",
+    "proj.shop": "Shopping list", "proj.copy": "Copy as Markdown", "proj.copied": "Shopping list copied", "proj.nothing": "Nothing to buy. You have everything.", "sh.note": "Shopping note", "sh.note.add": "Note", "sh.note.edit": "Edit note", "sh.note.hint": "Save a shop link, price or other note for this row", "sh.note.ph": "e.g. https://shop.example/item – 49 kr, 2-pack", "sh.note.keys": "Ctrl+Enter saves · Esc cancels", "sh.note.click": "Click to edit the note", "sh.delete": "Remove from the project (can be undone)", "nav.trash": "Deleted", "tr.intro": "What you delete in the app is kept here for 30 days. Restore it, or press Ctrl+Z right after deleting.", "tr.none": "Nothing deleted in the last 30 days.", "tr.restore": "Restore", "tr.purge": "Delete for good", "tr.empty": "Empty", "tr.emptyConfirm": "Click again: this can't be undone", "tr.restored": "Restored {n}", "tr.purged": "Deleted for good", "tr.undo": "Undo", "tr.nothing": "Nothing to undo", "tr.k.item": "Item", "tr.k.project": "Project", "tr.k.need": "Need", "tr.k.image": "Picture", "tr.in": "in {p}", "tr.needs": "{n} needs", "tr.today": "Today", "tr.yesterday": "Yesterday", "st.key.undo": "Undo the last delete",
     "proj.optional": "optional", "proj.altHead": "Similar in stock · {why}", "proj.altToggle": "{n} similar", "proj.altMissing": "no {key}", "why.other color": "other color", "why.other specs": "other sizes",
     "why.same category": "same category", "why.other finish/brand": "other finish/brand", "proj.inuse": "in use in {p}",
     "col.name": "Name", "col.category": "Category", "col.tags": "Tags", "col.specs": "Specs", "col.location": "Location", "col.qty": "Qty",
@@ -61,7 +61,7 @@ const I18N = {
     "proj.need": "Behov", "proj.qty": "Antal", "proj.have": "Hemma", "proj.from": "Från lagret", "proj.notes": "Noteringar",
     "proj.needsTitle": "Vad som behövs", "dr.title": "Ritningar", "dr.none": "Inga ritningar än. Lägg till en SVG (kretsschema, hålkortslayout, sprängskiss) med sin sökväg; den läses där den ligger, så en omritad fil syns som den är.", "dr.title.ph": "Titel (t.ex. Kretsschema)", "dr.file.ph": "Sökväg till en .svg-fil", "dr.add": "Lägg till ritning", "dr.remove": "Ta bort", "dr.reload": "Läs in ritningen igen", "dr.have": "i lager", "dr.short": "för få", "dr.missing": "att köpa", "dr.zoomIn": "Zooma in", "dr.zoomOut": "Zooma ut", "dr.map": "Koppla delar", "dr.map.done": "Klar med kopplingar", "dr.map.hint": "Klicka på etiketter i ritningen och välj vilket behov de är", "dr.map.how": "Klicka på en etikett i ritningen (streckade rutor) för att koppla den till ett behov. Klicka på en färgad ram för att ändra eller ta bort kopplingen.", "dr.map.for": "\"{label}\" är", "dr.link": "Koppla", "dr.unmap": "Ta bort koppling", "dr.linked": "{n} av {m} kopplingar pekar på ett behov", "dr.loading": "Läser in ritningen…", "dr.liveOnly": "Ritningar visas i appen (node inv.mjs app), inte i ögonblicksbilden.", "dr.bad": "Filen är ingen giltig SVG-ritning.", "dr.tip.go": "Klicka för att se behovet", "dr.tip.unmap": "Klicka för att ändra kopplingen", "dr.tip.map": "Klicka för att koppla till ett behov", "dr.show": "Visa i ritningen", "pr.title": "Utskrivna delar", "pr.summary": "{a} av {b} utskrivna · {g} g av {all} g kvar att skriva ut", "pr.part": "Del", "pr.size": "Storlek (mm)", "pr.each": "Per st", "pr.printed": "Utskrivna", "pr.left": "Kvar", "pr.f.left": "Att skriva ut", "pr.f.done": "Utskrivna", "pr.f.all": "Alla", "pr.none": "Ingen utskriftslista än. Läs in den från en CAD-byggrapport (dess PRINT LIST), eller lägg till delar för hand.", "pr.allDone": "Allt är utskrivet.", "pr.noneDone": "Inget är utskrivet än.", "pr.report.ph": "Sökväg till en byggrapport med PRINT LIST", "pr.import": "Läs in utskriftslista", "pr.reimport": "Läs in igen", "pr.imported": "Utskriftslistan inläst: {n} delar", "pe.folder": "Projektmapp", "pe.folder.ph": "t.ex. C:\\Users\\du\\Documents\\Cad\\lampa", "pe.folder.hint": "Där projektets egna filer ligger (CAD, BOM, anteckningar). Agenter läser dem när de synkar projektet, och synkpåminnelsen vet att sessioner där hör till projektet.", "proj.folder": "Mapp", "nd.toggle": "Visa detaljer", "nd.purpose": "Används till", "nd.nopurpose": "Inte beskrivet än. Lägg till under Ändra, eller låt en agent fylla i det med /sync-project.", "nd.note": "Anteckning", "nd.matches": "Räknas som träff", "nd.item": "Specifik post", "nd.from": "Från lagret", "nd.none": "Inget i lagret än", "nd.expandAll": "Visa alla detaljer", "nd.collapseAll": "Dölj detaljer", "pe.purpose": "Används till", "pe.purpose.ph": "t.ex. driver en spiralmotor per cell, styrs av Megan", "ps.label": "Status", "ps.none": "Ingen status", "ps.idea": "Idé", "ps.planning": "Planering", "ps.building": "Bygger", "ps.done": "Klar", "ps.paused": "Pausad", "pl.todo": "Att göra", "pl.todo.ph": "Skriv en uppgift och tryck Enter", "pl.todo.none": "Inga uppgifter än.", "pl.showDone": "Visa klara ({n})", "pl.hideDone": "Dölj klara", "pl.links": "Länkar", "pl.link.title": "Titel (valfri)", "pl.links.none": "Inga länkar än: CAD-modellen, en guide, en butikssida …", "pl.badUrl": "Länkar måste börja med http:// eller https://", "pl.add": "Lägg till", "pl.remove": "Ta bort", "pl.images": "Bilder", "pl.images.add": "Lägg till bilder", "pl.images.none": "Släpp bilder här, klistra in en med Ctrl+V eller klicka Lägg till bilder. PNG, JPG, WebP eller GIF upp till 8 MB.", "pl.images.empty": "Inga bilder.", "pl.images.big": "{n} är större än 8 MB", "pl.images.type": "{n} är inte PNG, JPG, WebP eller GIF", "pl.images.added": "Bilder tillagda: {n}", "pl.caption": "Bildtext", "pl.caption.ph": "Skriv en bildtext", "pl.delete": "Ta bort bilden", "pl.confirm": "Klicka igen för att ta bort", "pl.prev": "Föregående", "pl.next": "Nästa",
     "f.cad": "CAD-komponent", "f.cad.hint": "Id för en fil i CAD-biblioteket. Måtten nedan läses därifrån.", "cad.title": "CAD-mått", "cad.none": "Inga CAD-mått än.", "cad.nofile": "Det finns ingen {id}.yaml i {dir}.", "cad.suggest": "{id}.yaml nämner den här artikeln.", "cad.use": "Koppla", "cad.dim": "Mått", "cad.value": "Värde", "cad.src": "Källa", "cad.ref": "Ref", "cad.confirm": "Mät på ditt eget exemplar om en kontroll frågar efter det:", "cad.count": "{n} mått · {file}", "cad.readonly": "Skrivskyddat här. Ändra i biblioteksfilen för att ändra dem.", "cad.error": "Kunde inte läsa {file}: {e}", "cad.missing": "Utan CAD-mått", "cad.sources": "Källor", "cad.nolink": "Ingen länk angiven i biblioteksfilen", "cad.nosources": "Biblioteksfilen anger inga källor.", "cad.nosrc": "Ingen källa angiven", "cad.unknownRef": "Källan \"{ref}\" finns inte i listan", "cad.link": "Källa", "cad.missingCount": "{n} värden saknar en källa som går att kontrollera.", "cad.legend": "Vad märkningarna betyder", "cad.read": "läst {d}", "cad.frame": "Koordinatsystem", "cad.about": "Om värdena", "cad.other": "Övrigt", "src.MEASURED": "Uppmätt på den riktiga delen", "src.DRAWING": "Läst ur tillverkarens måttsatta ritning eller CAD-/kortfil", "src.DATASHEET": "Från tillverkarens datablad, eller ett standardvärde (t.ex. 1,6 mm kretskort)", "src.STEP": "Från tillverkarens 3D-modell", "src.DISTRIBUTOR": "Från en butiks- eller återförsäljarsida", "src.COMMUNITY": "Typiskt värde från forum, andras modeller eller mätningar; inte kontrollerat för just den här delen", "src.SCALED": "Uppmätt på en bild", "src.ASSUMED": "Gissning", "st.cad": "CAD-bibliotek", "st.cad.hint": "Måttfiler för köpta delar, som artiklar kopplas till med cad_component. Sätt MAKER_CAD_LIBRARY för att använda en annan mapp.", "st.cad.count": "{n} komponentfiler · {l} kopplade artiklar", "st.cad.warn": "{n} varningar", "st.cad.nodir": "Mappen finns inte", "st.cad.show": "Artiklar utan CAD-mått",
-    "proj.shop": "Inköpslista", "proj.copy": "Kopiera som Markdown", "proj.copied": "Inköpslistan kopierad", "proj.nothing": "Inget att köpa. Du har allt.", "sh.note": "Inköpsanteckning", "sh.note.add": "Anteckning", "sh.note.edit": "Ändra anteckning", "sh.note.hint": "Spara en butikslänk, ett pris eller en annan anteckning för raden", "sh.note.ph": "t.ex. https://butik.example/vara – 49 kr, 2-pack", "sh.note.keys": "Ctrl+Enter sparar · Esc avbryter", "sh.note.click": "Klicka för att ändra anteckningen",
+    "proj.shop": "Inköpslista", "proj.copy": "Kopiera som Markdown", "proj.copied": "Inköpslistan kopierad", "proj.nothing": "Inget att köpa. Du har allt.", "sh.note": "Inköpsanteckning", "sh.note.add": "Anteckning", "sh.note.edit": "Ändra anteckning", "sh.note.hint": "Spara en butikslänk, ett pris eller en annan anteckning för raden", "sh.note.ph": "t.ex. https://butik.example/vara – 49 kr, 2-pack", "sh.note.keys": "Ctrl+Enter sparar · Esc avbryter", "sh.note.click": "Klicka för att ändra anteckningen", "sh.delete": "Ta bort från projektet (går att ångra)", "nav.trash": "Borttaget", "tr.intro": "Det du tar bort i appen sparas här i 30 dagar. Återställ det, eller tryck Ctrl+Z direkt efter att du tagit bort något.", "tr.none": "Inget borttaget de senaste 30 dagarna.", "tr.restore": "Återställ", "tr.purge": "Ta bort för gott", "tr.empty": "Töm", "tr.emptyConfirm": "Klicka igen: det går inte att ångra", "tr.restored": "Återställde {n}", "tr.purged": "Borttaget för gott", "tr.undo": "Ångra", "tr.nothing": "Inget att ångra", "tr.k.item": "Post", "tr.k.project": "Projekt", "tr.k.need": "Behov", "tr.k.image": "Bild", "tr.in": "i {p}", "tr.needs": "{n} behov", "tr.today": "I dag", "tr.yesterday": "I går", "st.key.undo": "Ångra senaste borttagningen",
     "proj.optional": "valfri", "proj.altHead": "Liknande i lager · {why}", "proj.altToggle": "{n} liknande", "proj.altMissing": "saknar {key}", "why.other color": "annan färg", "why.other specs": "andra mått",
     "why.same category": "samma kategori", "why.other finish/brand": "annan finish/märke", "proj.inuse": "sitter i {p}",
     "col.name": "Namn", "col.category": "Kategori", "col.tags": "Taggar", "col.specs": "Specs", "col.location": "Plats", "col.qty": "Antal",
@@ -137,13 +137,14 @@ const ui = { attention: false, category: "", sort: { key: "name", dir: 1 }, proj
 let drawer = null; // { mode: "new"|"edit"|"view", originalId, file, form, dirty, armed }
 let saving = false;
 
-function normalize(d) { return { items: d.items || [], projects: d.projects || [], versions: d.versions || {}, cad: d.cad || { components: {} }, version: d.version, generatedAt: d.generatedAt, dataDir: d.dataDir, admin: d.admin }; }
+function normalize(d) { return { items: d.items || [], projects: d.projects || [], versions: d.versions || {}, cad: d.cad || { components: {} }, trash: d.trash || [], version: d.version, generatedAt: d.generatedAt, dataDir: d.dataDir, admin: d.admin }; }
 function parseRoute() {
   const h = decodeURIComponent(location.hash.replace(/^#\/?/, ""));
   const [page, arg] = h.split("/");
   if (FILES.includes(page)) return { page: "file", file: page };
   if (page === "projects") return { page: "projects", project: arg || null };
   if (page === "settings") return { page: "settings" };
+  if (page === "trash") return { page: "trash" };
   if (page === "attention") return { page: "attention", kind: ["low", "unverified", "nocad"].includes(arg) ? arg : "all" };
   return { page: "dashboard" };
 }
@@ -176,7 +177,8 @@ const ICONS = {
   moon: '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>', auto: '<circle cx="12" cy="12" r="9"/><path d="M12 3v18" /><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/>',
   box: '<path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/>',
   gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
-  check: '<path d="M20 6L9 17l-5-5"/>', edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+  check: '<path d="M20 6L9 17l-5-5"/>', trash: '<path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6M10 11v6M14 11v6"/>',
+  undo: '<path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>', image: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="M21 15l-5-5L5 21"/>', list: '<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>', edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
 };
 const icon = (n, cls = "i") => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n] || ""}</svg>`;
 
@@ -206,7 +208,7 @@ function renderShell() {
   const nav = (href, ic, label, current, extra = "") =>
     `<a href="#/${href}" ${current ? 'aria-current="page"' : ""}>${icon(ic)}<span>${esc(label)}</span>${extra}</a>`;
   const title = route.page === "dashboard" ? (query ? t("results") : t("nav.dashboard"))
-    : route.page === "projects" ? t("nav.projects") : route.page === "settings" ? t("nav.settings") : route.page === "attention" ? attnTitle(route.kind) : fileLabel(route.file);
+    : route.page === "projects" ? t("nav.projects") : route.page === "settings" ? t("nav.settings") : route.page === "trash" ? t("nav.trash") : route.page === "attention" ? attnTitle(route.kind) : fileLabel(route.file);
   const stamp = S.generatedAt ? new Date(S.generatedAt).toLocaleString(lang === "sv" ? "sv-SE" : "en-GB", { dateStyle: "medium", timeStyle: "short" }) : "";
 
   $("#app").innerHTML = `
@@ -218,6 +220,7 @@ function renderShell() {
         ${nav("", "grid", t("nav.dashboard"), route.page === "dashboard")}
         ${nav("projects", "projects", t("nav.projects"), route.page === "projects", `<span class="count">${S.projects.filter((p) => !p.example).length}</span>`)}
         ${nav("settings", "gear", t("nav.settings"), route.page === "settings")}
+        ${LIVE ? nav("trash", "trash", t("nav.trash"), route.page === "trash", S.trash.length ? `<span class="count">${S.trash.length}</span>` : "") : ""}
         <div class="nav-label">${esc(t("nav.inventory"))}</div>
         ${FILES.map((f) => nav(f, f, fileLabel(f), route.page === "file" && route.file === f,
           `<span class="count">${counts[f].length}</span>${counts[f].some(needsAttention) ? '<span class="dot" title="' + esc(t("attention")) + '"></span>' : ""}`)).join("")}
@@ -238,7 +241,7 @@ function renderShell() {
       <header class="topbar">
         <h1>${esc(title)}</h1>
         <label class="search">${icon("search")}<input id="q" type="search" placeholder="${esc(t("search"))}" value="${esc(query)}" autocomplete="off"><kbd>/</kbd></label>
-        ${!LIVE || route.page === "settings" ? "" : route.page === "projects" ? `<button class="btn primary" data-act="new-project">${icon("plus")}<span class="hide-sm">${esc(t("proj.new"))}</span></button>`
+        ${!LIVE || route.page === "settings" || route.page === "trash" ? "" : route.page === "projects" ? `<button class="btn primary" data-act="new-project">${icon("plus")}<span class="hide-sm">${esc(t("proj.new"))}</span></button>`
           : `<button class="btn primary" data-act="new">${icon("plus")}<span class="hide-sm">${esc(t("add"))}</span></button>`}
       </header>
       ${LIVE ? "" : `<div class="banner">${icon("alert")}<span>${esc(t("ro.banner"))} <code>node inv.mjs app</code></span></div>`}
@@ -253,6 +256,7 @@ function renderContent() {
   if (!el) return;
   if (route.page === "projects") { el.innerHTML = projectsView(); mountDrawings(); }
   else if (route.page === "settings") el.innerHTML = settingsView();
+  else if (route.page === "trash") el.innerHTML = trashView();
   else if (route.page === "file") el.innerHTML = fileView(route.file);
   else if (route.page === "attention") el.innerHTML = attentionView(route.kind);
   else el.innerHTML = query.trim() ? searchView() : dashboardView();
@@ -791,8 +795,9 @@ async function uploadImages(files) {
 }
 async function deleteImage(p, i) {
   try {
-    const r = await api("DELETE", "/api/projects/" + encodeURIComponent(p.file) + "/images", { image: p.images[i].file, expect: p.version });
-    S = normalize(r.state); ui.lbArmed = false;
+    const img = p.images[i];
+    const r = await api("DELETE", "/api/projects/" + encodeURIComponent(p.file) + "/images", { image: img.file, expect: p.version });
+    S = normalize(r.state); ui.lbArmed = false; deletedToast(img.caption || t("tr.k.image"), r.undo);
     const np = curProj(); ui.lightbox = np && np.images.length ? Math.min(i, np.images.length - 1) : null;
     renderContent(); renderLightbox();
   } catch (e) { toast(e.status === 409 ? t("t.conflict") : t("t.error", { e: e.message }), true); if (e.status === 409) await loadState(true); }
@@ -810,13 +815,13 @@ function linkify(text) {
   }).join("");
 }
 // One shopping-list row: what to buy and how many, then its shopping note (shop, price, links, anything),
-// which is the one place for buying info and is edited in place. The edit button shows on hover; clicking
-// the note (outside its links) edits it too.
+// which is the one place for buying info and is edited in place. The row's icon buttons (note, add to
+// stock, delete) show on hover; clicking the note (outside its links) edits it too. Deleting removes the
+// need from the project and can be undone.
 function shopRow(p, r, i) {
   const k = altKey(p, i), editing = ui.shopEdit === k, edit = LIVE && !p.example, note = r.buy?.note || "";
   return `<div class="shop-row"><div class="shop-line"><span class="grow">${esc(r.need)}: <b>${fmtNum(r.qty - r.got)} ${esc(unitLabel(r.unit))}</b>${r.optional ? ` <span class="muted">(${esc(t("proj.optional"))})</span>` : ""}</span>
-    ${edit && !editing ? `<button class="btn sm ghost shop-note-btn" data-shopnote="${i}" title="${esc(t("sh.note.hint"))}">${icon("edit")}<span class="hide-sm">${esc(note ? t("sh.note.edit") : t("sh.note.add"))}</span></button>` : ""}
-    ${LIVE ? `<button class="btn sm" data-act="restock:${i}" title="${esc(t("proj.restock.hint"))}">${icon("plus")}${esc(t("proj.restock"))}</button>` : ""}</div>
+    ${edit && !editing ? `<span class="shop-acts"><button class="btn sm ghost icon-btn" data-shopnote="${i}" title="${esc(note ? t("sh.note.edit") : t("sh.note.hint"))}" aria-label="${esc(note ? t("sh.note.edit") : t("sh.note.add"))}">${icon("edit")}</button><button class="btn sm ghost icon-btn" data-act="restock:${i}" title="${esc(t("proj.restock.hint"))}" aria-label="${esc(t("proj.restock"))}">${icon("plus")}</button><button class="btn sm ghost icon-btn danger-hover" data-act="del-need:${i}" title="${esc(t("sh.delete"))}" aria-label="${esc(t("a.remove"))}">${icon("trash")}</button></span>` : ""}</div>
     ${editing ? `<form class="shop-note-edit" data-shopform="${i}"><textarea data-shopdraft aria-label="${esc(t("sh.note"))}" placeholder="${esc(t("sh.note.ph"))}">${esc(ui.shopDraft ?? note)}</textarea>
       <div class="shop-note-act"><small class="muted">${esc(t("sh.note.keys"))}</small><span class="spacer"></span><button type="button" class="btn sm" data-shopcancel>${esc(t("d.cancel"))}</button><button class="btn sm primary">${esc(t("d.save"))}</button></div></form>`
     : note ? `<div class="shop-note${edit ? " editable" : ""}" ${edit ? `data-shopnote="${i}" title="${esc(t("sh.note.click"))}"` : ""}>${linkify(note)}</div>` : ""}</div>`;
@@ -829,6 +834,53 @@ async function saveShopNote(p, i, text) {
   });
   if (await savePlan(p, { needs })) { ui.shopEdit = null; ui.shopDraft = null; renderContent(); toast(t("t.saved")); }
 }
+async function deleteNeedRow(p, i) {
+  const name = p.needs?.[i]?.name || p.rows[i]?.need;
+  try {
+    const r = await api("DELETE", "/api/projects/" + encodeURIComponent(p.file) + "/needs/" + i, { expect: p.version });
+    S = normalize(r.state); ui.shopEdit = null; renderShell(); deletedToast(name, r.undo);
+  } catch (e) { toast(e.status === 409 ? t("t.conflict") : t("t.error", { e: e.message }), true); if (e.status === 409) await loadState(true); }
+}
+
+// ---------------------------------------------------------------- trash (undo deletes)
+// "Deleted X · Undo" after every delete; the Deleted page lists the last 30 days, grouped by day.
+function deletedToast(name, undoId) {
+  toast(t("t.deleted", { n: name }), false, undoId ? { label: t("tr.undo"), run: () => restoreTrash(undoId) } : null, undoId);
+}
+async function restoreTrash(id) {
+  const e = S.trash.find((x) => x.id === id);
+  try {
+    document.querySelectorAll(".toast[data-key]").forEach((el) => { if (el.dataset.key === id) el.remove(); });
+    const r = await api("POST", "/api/trash/" + encodeURIComponent(id) + "/restore", {});
+    S = normalize(r.state); renderShell(); toast(t("tr.restored", { n: e?.label ?? "" }));
+  } catch (err) { toast(t("t.error", { e: err.message }), true); await loadState(true); }
+}
+async function purgeTrash(id) {
+  try { const r = await api("DELETE", "/api/trash" + (id ? "/" + encodeURIComponent(id) : ""), {}); S = normalize(r.state); ui.trashArmed = false; renderShell(); toast(t("tr.purged")); }
+  catch (err) { toast(t("t.error", { e: err.message }), true); await loadState(true); }
+}
+const TRASH_ICON = { item: "box", project: "projects", need: "list", image: "image" };
+function trashView() {
+  const loc = lang === "sv" ? "sv-SE" : "en-GB";
+  const dayKey = (d) => d.toLocaleDateString(loc, { year: "numeric", month: "2-digit", day: "2-digit" });
+  const today = dayKey(new Date()), yest = dayKey(new Date(Date.now() - 864e5));
+  const groups = new Map();
+  for (const e of S.trash) { const d = new Date(e.at), k = dayKey(d); if (!groups.has(k)) groups.set(k, { d, list: [] }); groups.get(k).list.push(e); }
+  const where = (e) => e.kind === "item" ? fileLabel(e.file) : e.kind === "project" ? t("tr.needs", { n: e.needs }) : e.project ? t("tr.in", { p: e.project }) : "";
+  const row = (e) => `<div class="trash-row">
+    <span class="trash-ic">${icon(TRASH_ICON[e.kind] || "box")}</span>
+    <div class="grow"><div class="trash-name">${esc(e.label)}</div><div class="muted trash-meta">${esc(t("tr.k." + e.kind))}${where(e) ? " · " + esc(where(e)) : ""} · ${esc(new Date(e.at).toLocaleTimeString(loc, { hour: "2-digit", minute: "2-digit" }))}</div></div>
+    <button class="btn sm" data-act="trash-restore:${esc(e.id)}">${icon("undo")}${esc(t("tr.restore"))}</button>
+    <button class="btn sm ghost icon-btn danger-hover" data-act="trash-purge:${esc(e.id)}" title="${esc(t("tr.purge"))}" aria-label="${esc(t("tr.purge"))}">${icon("trash")}</button></div>`;
+  const body = S.trash.length ? [...groups.values()].map((g) => {
+    const k = dayKey(g.d), title = k === today ? t("tr.today") : k === yest ? t("tr.yesterday") : g.d.toLocaleDateString(loc, { weekday: "long", day: "numeric", month: "long" });
+    return `<div class="trash-day">${esc(title)}</div>${g.list.map(row).join("")}`;
+  }).join("") : `<div class="empty-mini">${esc(t("tr.none"))}</div>`;
+  return `<div class="settings"><section class="panel"><div class="panel-h"><h2>${esc(t("nav.trash"))}</h2>
+    ${S.trash.length ? `<button class="btn sm danger ${ui.trashArmed ? "armed" : ""}" data-act="trash-empty">${esc(ui.trashArmed ? t("tr.emptyConfirm") : t("tr.empty"))}</button>` : ""}</div>
+    <div class="trash-intro muted">${esc(t("tr.intro"))}</div><div class="trash">${body}</div></section></div>`;
+}
+
 function shoppingMarkdown(p) {
   return `## ${t("proj.shop")}: ${p.name}\n\n` + p.rows.filter((r) => r.status !== "OK")
     .map((r) => `- [ ] ${r.need}: ${r.qty - r.got} ${unitLabel(r.unit)}${r.optional ? ` (${t("proj.optional")})` : ""}`
@@ -1066,7 +1118,7 @@ async function deleteCurrent() {
   const prev = S.items.find((i) => i.id === d.originalId);
   try {
     const r = await api("DELETE", "/api/items/" + encodeURIComponent(d.originalId), { expect: expectFor(prev?._file) });
-    S = normalize(r.state); toast(t("t.deleted", { n: prev?.name || d.originalId })); closeDrawer(true); renderShell();
+    S = normalize(r.state); deletedToast(prev?.name || d.originalId, r.undo); closeDrawer(true); renderShell();
   } catch (e) {
     if (e.status === 409) { toast(t("t.conflict"), true); await loadState(true); }
     else toast(t("t.error", { e: e.message }), true);
@@ -1212,7 +1264,7 @@ async function deleteProjectDrawer() {
   if (!d.armed) { d.armed = true; syncProject(); renderDrawerKeepScroll(); return; }
   try {
     const r = await api("DELETE", "/api/projects/" + encodeURIComponent(d.file), { expect: d.version });
-    S = normalize(r.state); toast(t("t.deleted", { n: d.form.name })); closeDrawer(true); go("#/projects");
+    S = normalize(r.state); deletedToast(d.form.name, r.undo); closeDrawer(true); go("#/projects");
   } catch (e) { toast(e.status === 409 ? t("t.conflict") : t("t.error", { e: e.message }), true); await loadState(true); }
 }
 
@@ -1300,7 +1352,7 @@ function settingsView() {
         : row(t("st.desktop.shortcut"), `<span class="muted">${esc(t("st.desktop.other"))}</span>`)}
     </section>` : ""}` : `<section class="panel"><div class="hint">${esc(t("ro.banner"))} <code>node inv.mjs app</code></div></section>`}
     <section class="panel"><div class="panel-h"><h2>${esc(t("st.keys"))}</h2></div>
-      ${row(t("st.key.search"), "<kbd>/</kbd>")}${row(t("st.key.new"), "<kbd>N</kbd>")}${row(t("st.key.save"), "<kbd>Ctrl</kbd> + <kbd>Enter</kbd>")}${row(t("st.key.close"), "<kbd>Esc</kbd>")}
+      ${row(t("st.key.search"), "<kbd>/</kbd>")}${row(t("st.key.new"), "<kbd>N</kbd>")}${row(t("st.key.save"), "<kbd>Ctrl</kbd> + <kbd>Enter</kbd>")}${row(t("st.key.close"), "<kbd>Esc</kbd>")}${LIVE ? row(t("st.key.undo"), "<kbd>Ctrl</kbd> + <kbd>Z</kbd>") : ""}
     </section>
     ${a ? `<div class="muted" style="font-size:12px;padding:4px 2px">maker-inventory · Node ${esc(a.node)} · ${esc(a.toolDir)}</div>` : ""}
   </div>`;
@@ -1336,11 +1388,17 @@ async function poll() {
 }
 
 // ---------------------------------------------------------------- toasts
-function toast(msg, err) {
+// A toast can carry one action button (e.g. Undo); those stay longer.
+function toast(msg, err, action, key) {
   const el = document.createElement("div");
-  el.className = "toast" + (err ? " err" : ""); el.textContent = msg;
+  el.className = "toast" + (err ? " err" : "") + (action ? " has-act" : ""); if (key) el.dataset.key = key;
+  const span = document.createElement("span"); span.textContent = msg; el.appendChild(span);
+  if (action) {
+    const b = document.createElement("button"); b.className = "toast-act"; b.innerHTML = icon("undo") + esc(action.label);
+    b.addEventListener("click", () => { el.remove(); action.run(); }); el.appendChild(b);
+  }
   $("#toasts").appendChild(el);
-  setTimeout(() => el.remove(), err ? 6000 : 2600);
+  setTimeout(() => el.remove(), err ? 6000 : action ? 8000 : 2600);
 }
 
 // ---------------------------------------------------------------- events
@@ -1450,6 +1508,10 @@ document.addEventListener("click", (e) => {
   else if (act === "build-project") openBuild(curProject());
   else if (act === "example-project") api("POST", "/api/projects", { example: true }).then((r) => { S = normalize(r.state); go("#/projects/" + encodeURIComponent(r.file)); }, (e) => toast(t("t.error", { e: e.message }), true));
   else if (act.startsWith("restock:")) restock(curProject(), Number(act.slice(8)));
+  else if (act.startsWith("del-need:")) deleteNeedRow(curProject(), Number(act.slice(9)));
+  else if (act.startsWith("trash-restore:")) restoreTrash(act.slice(14));
+  else if (act.startsWith("trash-purge:")) purgeTrash(act.slice(12));
+  else if (act === "trash-empty") { if (ui.trashArmed) purgeTrash(); else { ui.trashArmed = true; renderContent(); } }
   else if (act === "add-need") { syncProject(); drawer.form.needs.push(needToForm({})); drawer.dirty = true; renderDrawerKeepScroll(); const cards = document.querySelectorAll(".need-card"); cards[cards.length - 1]?.scrollIntoView({ block: "nearest" }); cards[cards.length - 1]?.querySelector("[data-nf=name]")?.focus(); }
   else if (act.startsWith("admin:")) adminAction(act.slice(6));
   else if (act === "close") closeDrawer();
@@ -1574,9 +1636,10 @@ document.addEventListener("keydown", (e) => {
   if (drawer && e.key === "Escape") { closeDrawer(); return; }
   if (drawer && e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); saveDrawer(); return; }
   if (drawer && e.key === "Enter" && e.target.tagName === "INPUT" && e.target.closest("#itemForm, #projForm, #buildForm")) { e.preventDefault(); return; }
-  const typing = /INPUT|TEXTAREA|SELECT/.test(e.target.tagName);
+  const typing = /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || e.target.isContentEditable;
+  if (!typing && LIVE && !drawer && (e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === "z") { e.preventDefault(); S.trash[0] ? restoreTrash(S.trash[0].id) : toast(t("tr.nothing")); return; }
   if (!typing && e.key === "/") { e.preventDefault(); $("#q")?.focus(); }
-  if (!typing && LIVE && e.key.toLowerCase() === "n" && !drawer && !e.ctrlKey && !e.metaKey && route.page !== "settings") { e.preventDefault(); route.page === "projects" ? openProject("new") : openDrawer("new"); }
+  if (!typing && LIVE && e.key.toLowerCase() === "n" && !drawer && !e.ctrlKey && !e.metaKey && route.page !== "settings" && route.page !== "trash") { e.preventDefault(); route.page === "projects" ? openProject("new") : openDrawer("new"); }
   if (e.target.id === "q" && e.key === "Escape") { query = ""; e.target.value = ""; renderContent(); }
 });
 window.addEventListener("hashchange", () => { ui.lightbox = null; ui.drawMap = null; ui.drawArmed = null; document.querySelector(".part-menu")?.remove(); renderLightbox(); route = parseRoute(); ui.category = ""; if (route.page !== "file") ui.attention = false; renderShell(); });

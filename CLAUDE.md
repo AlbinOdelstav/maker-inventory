@@ -27,7 +27,7 @@ way. When you add an agent-facing capability, add its UI in the same change.
 - Filament: one row per material + color + finish + brand, qty = grams left. Not per spool.
 - The user may also edit stock in the web app (`node inv.mjs app`). It writes the same YAML, so
   always re-read a file before editing it rather than relying on an earlier read.
-- User data (`inventory/`, `projects/`, `overview.html`, `CLAUDE.local.md`) is git-ignored and
+- User data (`inventory/`, `projects/`, `trash/`, `overview.html`, `CLAUDE.local.md`) is git-ignored and
   must never be committed. Tool code lives in `inv.mjs`, `lib.mjs`, `server.mjs`, `html.mjs`,
   `web/`, `templates/` and `skill/`. Run `npm test` after changing it.
 - UI strings live in `web/app.js` (`I18N`, English and Swedish). Add every new string to both.

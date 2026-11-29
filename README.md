@@ -35,10 +35,13 @@ The app writes straight to the YAML files, so you and your agents share one sour
 - **When an agent changes a file while the app is open**, the app reloads by itself.
 - **When you save over a file that changed since you loaded it**, the app refuses and asks you to
   check and save again.
+- **What you delete in the app can be undone.** Items, projects, needs and pictures go to
+  `trash/` (git-ignored) for 30 days: click Undo on the notice, press `Ctrl+Z`, or restore them
+  from the Deleted page. Agents that edit the YAML directly bypass the trash.
 - **The server listens on `127.0.0.1` only.** It accepts JSON writes from its own page and
   nothing else.
 
-Shortcuts: `/` search, `N` new item, `Ctrl+Enter` save, `Esc` close.
+Shortcuts: `/` search, `N` new item, `Ctrl+Enter` save, `Esc` close, `Ctrl+Z` undo the last delete.
 
 ### As a desktop app (Windows)
 
@@ -130,6 +133,7 @@ inventory/           your stock, one file per kind (created by init, git-ignored
   consumables.yaml   wire, dupont, heat-shrink, glue, solder ...
   tools.yaml         printer, soldering iron, multimeter ...
 projects/            what each project needs (git-ignored)
+trash/               what the app deleted, kept 30 days for undo (git-ignored)
 templates/inventory/ empty files with schema comments (copied by init)
 examples/projects/   example project file
 skill/               Claude Code skill templates: inventory, sync-project (installed by install-skill)
@@ -247,7 +251,7 @@ prints:                   # printed parts: how many are needed and printed
 ```
 
 Pictures are stored in `projects/media/<project>/` (git-ignored with the rest of `projects/`).
-The app adds and removes them; deleting a project deletes its pictures. Saving a project
+The app adds and removes them; deleting a project moves it and its pictures to the trash. Saving a project
 without these fields keeps the ones already in the file.
 
 **Drawings.** A schematic, a board layout or an assembly view, as an SVG file the project points

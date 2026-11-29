@@ -392,7 +392,116 @@ export function deleteItem({ id, expect = {} }) {
   if (!prev) throw new ConflictError(`item ${id} no longer exists`);
   const src = readFile(prev._file);
   if (expect[prev._file] && expect[prev._file] !== src.version) throw new ConflictError(`${prev._file}.yaml was changed elsewhere`);
+  const raw = src.items.find((i) => i.id === id);
   writeFile(src.p, src.header, src.items.filter((i) => i.id !== id));
+  return trashAdd({ kind: "item", label: raw?.name || id, data: { file: prev._file, item: raw } });
+}
+
+// ---------- trash: what the app deletes can be restored ----------
+// trash/trash.json lists deleted items, projects, needs and pictures (newest first); pictures and the
+// pictures of deleted projects are moved to trash/media instead of being deleted. Entries are kept
+// TRASH_DAYS days. Agents editing the YAML directly bypass this.
+export const TRASH_DIR = join(DATA, "trash");
+const TRASH_FILE = join(TRASH_DIR, "trash.json");
+const TRASH_DAYS = 30, TRASH_MAX = 300;
+const readTrash = () => { try { return JSON.parse(readFileSync(TRASH_FILE, "utf8")); } catch { return []; } };
+function writeTrash(list) {
+  mkdirSync(TRASH_DIR, { recursive: true });
+  writeFileSync(`${TRASH_FILE}.tmp`, JSON.stringify(list, null, 1));
+  renameSync(`${TRASH_FILE}.tmp`, TRASH_FILE);
+}
+const trashMedia = (name) => join(TRASH_DIR, "media", name);
+// Move a project picture into the trash; returns its name there.
+function stashMedia(rel) {
+  const from = mediaFile(rel);
+  if (!existsSync(from)) return null;
+  mkdirSync(join(TRASH_DIR, "media"), { recursive: true });
+  const name = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}-${basename(rel)}`;
+  renameSync(from, trashMedia(name));
+  try { rmdirSync(dirname(from)); } catch { /* folder not empty */ }
+  return name;
+}
+function unstashMedia(name, rel) {
+  if (!name || !existsSync(trashMedia(name))) return false;
+  const to = mediaFile(rel);
+  mkdirSync(dirname(to), { recursive: true });
+  renameSync(trashMedia(name), to);
+  return true;
+}
+const entryMedia = (e) => e.kind === "image" ? [e.data.stored] : e.kind === "project" ? (e.data.media ?? []).map((m) => m.stored) : [];
+function dropMedia(entries) {
+  for (const e of entries) for (const n of entryMedia(e)) if (n) try { unlinkSync(trashMedia(n)); } catch { /* already gone */ }
+}
+function trashAdd(entry) {
+  const now = new Date();
+  const e = { id: `${now.getTime().toString(36)}${Math.random().toString(36).slice(2, 6)}`, at: now.toISOString(), ...entry };
+  const cutoff = now.getTime() - TRASH_DAYS * 864e5;
+  const all = [e, ...readTrash()];
+  const keep = all.filter((x, i) => i < TRASH_MAX && Date.parse(x.at) >= cutoff);
+  dropMedia(all.filter((x) => !keep.includes(x)));
+  writeTrash(keep);
+  return e.id;
+}
+// What the app shows: no payloads, just enough to list and restore.
+export function listTrash() {
+  return readTrash().map(({ id, at, kind, label, project, data }) => ({ id, at, kind, label, ...(project ? { project } : {}),
+    ...(kind === "item" ? { file: data?.file } : {}), ...(kind === "project" ? { needs: data?.needs ?? 0 } : {}) }));
+}
+export const trashVersion = () => (existsSync(TRASH_FILE) ? hash(readFileSync(TRASH_FILE, "utf8")) : "");
+
+// Put a deleted thing back. Returns { kind, file?, id? } so the app can show where it went.
+export function restoreTrash(id) {
+  const list = readTrash();
+  const e = list.find((x) => x.id === id);
+  if (!e) throw new ConflictError("that is no longer in the trash");
+  let out;
+  if (e.kind === "item") {
+    const { items } = loadInventoryWithVersions();
+    if (items.some((i) => i.id === e.data.item.id)) throw new InputError(`id "${e.data.item.id}" is used by another item now`);
+    const target = readFile(e.data.file);
+    target.items.push(e.data.item);
+    writeFile(target.p, target.header, target.items);
+    out = { kind: "item", id: e.data.item.id, file: e.data.file };
+  } else if (e.kind === "project") {
+    mkdirSync(PROJ_DIR, { recursive: true });
+    let file = e.data.file;
+    for (let i = 2; existsSync(join(PROJ_DIR, file)); i++) file = e.data.file.replace(/(\.ya?ml)$/i, `-${i}$1`);
+    for (const m of e.data.media ?? []) unstashMedia(m.stored, m.rel);
+    writeFileSync(projPath(file), e.data.text);
+    out = { kind: "project", file };
+  } else if (e.kind === "need" || e.kind === "image") {
+    const proj = readProject(e.data.file);
+    if (e.kind === "need") {
+      const needs = [...(proj.needs ?? [])];
+      const at = Math.min(e.data.index, needs.length);
+      needs.splice(at, 0, e.data.need);
+      // Drawing links that point at needs by number move back with them; the ones that pointed here return.
+      const drawings = (proj.drawings ?? []).map((d, di) => {
+        const parts = (d.parts ?? []).map((x) => (typeof x.need === "number" && x.need > at ? { ...x, need: x.need + 1 } : x));
+        for (const x of (e.data.parts ?? []).filter((p) => p.drawing === di)) parts.splice(Math.min(x.pos ?? parts.length, parts.length), 0, { label: x.label, need: at + 1 });
+        return withParts(d, parts);
+      });
+      writeProjectFile(e.data.file, { ...proj, needs, drawings });
+    } else {
+      if (!unstashMedia(e.data.stored, e.data.image.file)) throw new ConflictError("the picture file is gone");
+      const images = [...(proj.images ?? [])];
+      images.splice(Math.min(e.data.index, images.length), 0, e.data.image);
+      writeProjectFile(e.data.file, { ...proj, images });
+    }
+    out = { kind: e.kind, file: e.data.file };
+  } else throw new InputError(`unknown trash entry ${e.kind}`);
+  writeTrash(readTrash().filter((x) => x.id !== id));
+  return out;
+}
+
+// Delete for good: one entry, or everything when id is omitted.
+export function purgeTrash(id) {
+  const list = readTrash();
+  const gone = id ? list.filter((x) => x.id === id) : list;
+  if (id && !gone.length) throw new ConflictError("that is no longer in the trash");
+  dropMedia(gone);
+  writeTrash(list.filter((x) => !gone.includes(x)));
+  return gone.length;
 }
 
 // ---------- projects ----------
@@ -586,14 +695,35 @@ export function addProjectImage({ file, data, caption, expect }) {
   return rel;
 }
 
-// Remove a picture from the project and delete its file.
+// Remove a picture from the project; its file goes to the trash.
 export function deleteProjectImage({ file, image, expect }) {
   const proj = readProject(file, expect);
-  const p = mediaFile(image);
-  const images = (proj.images ?? []).filter((i) => (typeof i === "string" ? i : i.file) !== image);
+  mediaFile(image);
+  const index = (proj.images ?? []).findIndex((i) => (typeof i === "string" ? i : i.file) === image);
+  if (index < 0) throw new ConflictError("that picture is no longer in the project");
+  const entry = proj.images[index], img = typeof entry === "string" ? { file: entry } : entry;
+  const images = proj.images.filter((_, i) => i !== index);
   writeProjectFile(file, { ...proj, ...cleanPlan({ images }) });
-  if (existsSync(p)) unlinkSync(p);
-  try { rmdirSync(dirname(p)); } catch { /* folder not empty */ }
+  const stored = stashMedia(image);
+  return trashAdd({ kind: "image", label: img.caption || basename(image), project: proj.name, data: { file, image: img, index, stored } });
+}
+
+const withParts = (d, parts) => { const { parts: _, ...rest } = d; return parts.length ? { ...rest, parts } : rest; };
+// Remove one need (by index) from a project. Drawing links to it are removed and links to later needs
+// renumbered; the trash keeps both so a restore puts everything back.
+export function deleteNeed({ file, index, expect }) {
+  const proj = readProject(file, expect);
+  const i = Number(index), needs = [...(proj.needs ?? [])];
+  if (!Number.isInteger(i) || !needs[i]) throw new ConflictError("that need is no longer in the project");
+  const [need] = needs.splice(i, 1);
+  const parts = [];
+  const drawings = (proj.drawings ?? []).map((d, di) => withParts(d, (d.parts ?? []).flatMap((x, pos) => {
+    if (typeof x.need !== "number") return [x];
+    if (x.need === i + 1) { parts.push({ drawing: di, pos, label: x.label }); return []; }
+    return [x.need > i + 1 ? { ...x, need: x.need - 1 } : x];
+  })));
+  writeProjectFile(file, { ...proj, needs, drawings });
+  return trashAdd({ kind: "need", label: need.name || describe(need), project: proj.name, data: { file, index: i, need, parts } });
 }
 
 // Create or update a project. Renaming the project renames its file (unless it is an example).
@@ -759,13 +889,17 @@ export function updateProjectPlan({ file, patch, expect, dryRun = false }) {
   return { file, changes, written: !dryRun && real.length > 0 };
 }
 
-// Deleting a project also deletes its pictures.
+// A deleted project goes to the trash with its pictures.
 export function deleteProject({ file, expect }) {
   const proj = readProject(file, expect);
-  unlinkSync(projPath(file));
+  const text = readFileSync(projPath(file), "utf8");
+  const media = [];
   for (const i of proj.images ?? []) {
-    try { const p = mediaFile(typeof i === "string" ? i : i.file); if (existsSync(p)) unlinkSync(p); rmdirSync(dirname(p)); } catch { /* keep going */ }
+    const rel = typeof i === "string" ? i : i.file;
+    try { const stored = stashMedia(rel); if (stored) media.push({ rel, stored }); } catch { /* keep going */ }
   }
+  unlinkSync(projPath(file));
+  return trashAdd({ kind: "project", label: proj.name || file, data: { file, text, media, needs: (proj.needs ?? []).length } });
 }
 
 export function copyExampleProject() {

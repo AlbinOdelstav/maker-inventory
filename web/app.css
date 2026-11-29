@@ -267,6 +267,11 @@ td.specs { font-size: 12.5px; color: var(--muted); max-width: 260px; }
 .toast { background: var(--ink); color: var(--bg); padding: 10px 14px; border-radius: 8px; box-shadow: var(--shadow-lg); font-size: 13px;
   max-width: 380px; animation: tin .18s ease; }
 .toast.err { background: var(--bad); color: #fff; }
+.toast.has-act { display: flex; align-items: center; gap: 14px; }
+.toast-act { display: inline-flex; align-items: center; gap: 5px; margin-left: auto; border: 0; background: transparent; color: inherit;
+  font: inherit; font-weight: 650; padding: 2px 4px; border-radius: 5px; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.toast-act:hover { background: color-mix(in srgb, currentColor 14%, transparent); }
+.toast-act .i { width: 14px; height: 14px; }
 @keyframes tin { from { transform: translateY(8px); opacity: 0; } }
 
 /* ---------- responsive ---------- */
@@ -308,11 +313,27 @@ td.specs { font-size: 12.5px; color: var(--muted); max-width: 260px; }
 .shop-note.editable { cursor: text; border-radius: 0 6px 6px 0; padding: 2px 6px 2px 10px; margin-left: 0; }
 .shop-note.editable:hover { background: var(--hover); border-left-color: var(--accent); }
 .nd-note { white-space: pre-wrap; overflow-wrap: anywhere; }
-/* The edit button stays out of the way until the row is hovered or focused. */
+/* Icon-only row buttons (note, add to stock, delete) stay out of the way until the row is hovered or focused. */
+.shop-acts { display: inline-flex; gap: 2px; flex: none; }
+.icon-btn { padding: 5px; color: var(--muted); }
+.icon-btn:hover { color: var(--ink); }
+.icon-btn.danger-hover:hover { color: var(--bad); background: var(--bad-soft); }
 @media (hover: hover) {
-  .shop-note-btn { opacity: 0; transition: opacity .12s; }
-  .shop-row:hover .shop-note-btn, .shop-note-btn:focus-visible { opacity: 1; }
+  .shop-acts { opacity: 0; transition: opacity .12s; }
+  .shop-row:hover .shop-acts, .shop-acts:focus-within { opacity: 1; }
 }
+/* Deleted (trash) page */
+.trash-intro { padding: 10px 16px 0; font-size: 13px; }
+.trash { padding: 4px 16px 12px; }
+.trash .empty-mini { padding: 14px 0 4px; }
+.trash-day { font-size: 12px; font-weight: 650; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; padding: 14px 0 4px; }
+.trash-day::first-letter { text-transform: uppercase; }
+.trash-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.trash-row:last-child { border-bottom: 0; }
+.trash-row .grow { flex: 1; min-width: 0; }
+.trash-ic { width: 30px; height: 30px; flex: none; display: grid; place-items: center; border-radius: 8px; background: var(--surface-2); color: var(--muted); }
+.trash-name { font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.trash-meta { font-size: 12px; }
 .shop-note-edit { margin: 6px 0 4px; display: flex; flex-direction: column; gap: 6px; }
 .shop-note-edit textarea { width: 100%; min-height: 64px; resize: vertical; border: 1px solid var(--line-2); border-radius: 8px; background: var(--surface); padding: 7px 10px; font-size: 13px; }
 .shop-note-act { display: flex; align-items: center; gap: 6px; }

@@ -159,7 +159,7 @@ try {
     assert.equal(r.status, 400, "pictures only");
     r = await call("DELETE", "/api/projects/lampa-v2.yaml/images", { image: up.image, expect: p2.version });
     assert.equal(r.status, 200);
-    assert.ok(!existsSync(join(dir, "projects", up.image)), "picture file deleted");
+    assert.ok(!existsSync(join(dir, "projects", up.image)), "picture file moved to the trash");
     assert.equal((await r.json()).state.projects.find((p) => p.file === "lampa-v2.yaml").images.length, 0);
 
     // CLI for agents: project overview and project-update (what /sync-project uses).
@@ -332,6 +332,61 @@ try {
     r = await call("DELETE", "/api/items/multimeter", {});
     assert.equal(r.status, 200);
     assert.match(run("validate"), /OK: 4 items/);
+
+    // Trash: every delete in the app can be undone.
+    const undoId = (await r.json()).undo;
+    assert.ok(undoId, "delete returns an undo id");
+    let ts = await (await call("GET", "/api/state")).json();
+    assert.equal(ts.trash[0].id, undoId); assert.equal(ts.trash[0].kind, "item"); assert.equal(ts.trash[0].label, "Multimeter");
+    assert.ok(ts.trash.some((x) => x.kind === "image") && ts.trash.some((x) => x.kind === "project"), "pictures and projects are in the trash too");
+    r = await call("POST", "/api/trash/" + undoId + "/restore", {});
+    assert.equal(r.status, 200);
+    assert.match(readFileSync(join(dir, "inventory", "hardware.yaml"), "utf8"), /id: multimeter/);
+    assert.equal((await call("POST", "/api/trash/" + undoId + "/restore", {})).status, 409, "restored once only");
+    // A deleted project comes back with its pictures.
+    r = await call("POST", "/api/projects", { project: { name: "Trash test", needs: [
+      { name: "A", id: "uno" }, { name: "B", id: "l298n" }, { name: "C", id: "sg90" }] } });
+    let tp = (await r.json()).state.projects.find((p) => p.file === "trash-test.yaml");
+    r = await call("POST", "/api/projects/trash-test.yaml/images", { data: png, caption: "pic", expect: tp.version });
+    const pic = (await r.json()).image;
+    tp = (await (await call("GET", "/api/state")).json()).projects.find((p) => p.file === "trash-test.yaml");
+    r = await call("PUT", "/api/projects/trash-test.yaml", { project: { name: tp.name, needs: tp.needs,
+      drawings: [{ title: "S", file: "C:/x/s.svg", parts: [{ label: "U1", need: 1 }, { label: "U2", need: 2 }, { label: "U3", need: 3 }, { label: "U9", need: "A" }] }] }, expect: tp.version });
+    tp = (await r.json()).state.projects.find((p) => p.file === "trash-test.yaml");
+    // Deleting need 2 drops its drawing link and renumbers the later one; undo puts both back.
+    r = await call("DELETE", "/api/projects/trash-test.yaml/needs/1", { expect: tp.version });
+    assert.equal(r.status, 200);
+    let tr = await r.json();
+    tp = tr.state.projects.find((p) => p.file === "trash-test.yaml");
+    assert.deepEqual(tp.needs.map((n) => n.name), ["A", "C"]);
+    assert.deepEqual(tp.drawings[0].parts, [{ label: "U1", need: 1 }, { label: "U3", need: 2 }, { label: "U9", need: "A" }]);
+    assert.equal(tr.state.trash[0].label, "B"); assert.equal(tr.state.trash[0].project, "Trash test");
+    assert.equal((await call("DELETE", "/api/projects/trash-test.yaml/needs/7", { expect: tp.version })).status, 409, "unknown need");
+    r = await call("POST", "/api/trash/" + tr.undo + "/restore", {});
+    tp = (await r.json()).state.projects.find((p) => p.file === "trash-test.yaml");
+    assert.deepEqual(tp.needs.map((n) => n.name), ["A", "B", "C"]);
+    assert.deepEqual(tp.drawings[0].parts, [{ label: "U1", need: 1 }, { label: "U2", need: 2 }, { label: "U3", need: 3 }, { label: "U9", need: "A" }], "links back in their old place");
+    // Picture: moved to the trash, then back.
+    r = await call("DELETE", "/api/projects/trash-test.yaml/images", { image: pic, expect: tp.version });
+    tr = await r.json();
+    assert.ok(!existsSync(join(dir, "projects", pic)));
+    r = await call("POST", "/api/trash/" + tr.undo + "/restore", {});
+    assert.ok(existsSync(join(dir, "projects", pic)), "picture file restored");
+    assert.deepEqual((await r.json()).state.projects.find((p) => p.file === "trash-test.yaml").images, [{ file: pic, caption: "pic" }]);
+    // Whole project.
+    tp = (await (await call("GET", "/api/state")).json()).projects.find((p) => p.file === "trash-test.yaml");
+    tr = await (await call("DELETE", "/api/projects/trash-test.yaml", { expect: tp.version })).json();
+    assert.ok(!existsSync(join(dir, "projects", "trash-test.yaml")) && !existsSync(join(dir, "projects", pic)));
+    r = await call("POST", "/api/trash/" + tr.undo + "/restore", {});
+    assert.equal((await r.json()).restored.file, "trash-test.yaml");
+    assert.ok(existsSync(join(dir, "projects", pic)), "project pictures restored");
+    // Delete for good: one entry, then everything.
+    ts = await (await call("GET", "/api/state")).json();
+    const n0 = ts.trash.length;
+    assert.equal((await (await call("DELETE", "/api/trash/" + ts.trash[0].id, {})).json()).state.trash.length, n0 - 1);
+    r = await call("DELETE", "/api/trash", {});
+    assert.equal((await r.json()).state.trash.length, 0);
+    assert.equal((await call("POST", "/api/trash/nope/restore", {})).status, 409);
   } finally { srv.kill(); }
   console.log("smoke test passed");
 } finally {

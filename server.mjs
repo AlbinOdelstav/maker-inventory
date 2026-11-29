@@ -9,7 +9,8 @@ import { createHash } from "node:crypto";
 import { DATA, ROOT, PROJ_DIR, SKILL_PATH, loadInventoryWithVersions, loadProjects, saveItem, deleteItem, saveProject, deleteProject,
   copyExampleProject, adjustStock, validateAll, installSkill, skillStatus, ConflictError, InputError,
   addProjectImage, deleteProjectImage, mediaFile, IMAGE_MAX_BYTES, loadCadLibrary, cadLibraryVersion, cadWarnings,
-  hookStatus, installHook, uninstallHook, CLAUDE_SETTINGS, drawingFile, importPrints } from "./lib.mjs";
+  hookStatus, installHook, uninstallHook, CLAUDE_SETTINGS, drawingFile, importPrints,
+  deleteNeed, listTrash, trashVersion, restoreTrash, purgeTrash } from "./lib.mjs";
 
 const IMAGE_MIME = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", gif: "image/gif" };
 import { renderApp } from "./html.mjs";
@@ -18,14 +19,14 @@ import { desktopStatus, installDesktop, uninstallDesktop } from "./desktop.mjs";
 function state() {
   const { items, versions } = loadInventoryWithVersions();
   const cad = loadCadLibrary();
-  return { items, versions, projects: loadProjects(items), cad, version: versionOf(versions), dataDir: DATA, generatedAt: new Date().toISOString(),
+  return { items, versions, projects: loadProjects(items), cad, trash: listTrash(), version: versionOf(versions), dataDir: DATA, generatedAt: new Date().toISOString(),
     admin: { dataDir: DATA, toolDir: ROOT, snapshot: join(DATA, "overview.html"), skill: skillStatus(), skillPath: SKILL_PATH, hook: hookStatus(), hookPath: CLAUDE_SETTINGS, desktop: desktopStatus(), node: process.version,
       cadWarnings: cadWarnings(items, cad) } };
 }
 
 // Changes to inventory, projects or the CAD library all make the open page reload.
 function versionOf(versions) {
-  const h = createHash("sha1").update(JSON.stringify(versions)).update(cadLibraryVersion());
+  const h = createHash("sha1").update(JSON.stringify(versions)).update(cadLibraryVersion()).update(trashVersion());
   if (existsSync(PROJ_DIR)) for (const f of readdirSync(PROJ_DIR).filter((f) => /\.ya?ml$/.test(f)).sort()) h.update(f).update(readFileSync(join(PROJ_DIR, f)));
   return h.digest("hex").slice(0, 12);
 }
@@ -86,9 +87,9 @@ export function startServer({ port = 4310, open = true, host = "127.0.0.1", quie
           return send(res, 200, { item, state: state() });
         }
         if (req.method === "DELETE" && id) {
-          deleteItem({ id, expect: body.expect });
+          const undo = deleteItem({ id, expect: body.expect });
           refreshSnapshot();
-          return send(res, 200, { state: state() });
+          return send(res, 200, { undo, state: state() });
         }
       }
 
@@ -116,6 +117,28 @@ export function startServer({ port = 4310, open = true, host = "127.0.0.1", quie
         refreshSnapshot();
         return send(res, 200, { ...result, state: state() });
       }
+      const nm = url.pathname.match(/^\/api\/projects\/([^/]+)\/needs\/(\d+)$/);
+      if (nm && req.method === "DELETE") {
+        const body = await readJson(req);
+        const undo = deleteNeed({ file: decodeURIComponent(nm[1]), index: Number(nm[2]), expect: body.expect });
+        refreshSnapshot();
+        return send(res, 200, { undo, state: state() });
+      }
+      // Trash: restore one entry, or delete one (or all, without an id) for good.
+      const tm = url.pathname.match(/^\/api\/trash(?:\/([^/]+))?(\/restore)?$/);
+      if (tm && write) {
+        await readJson(req);
+        const id = tm[1] ? decodeURIComponent(tm[1]) : null;
+        if (req.method === "POST" && id && tm[2]) {
+          const restored = restoreTrash(id);
+          refreshSnapshot();
+          return send(res, 200, { restored, state: state() });
+        }
+        if (req.method === "DELETE" && !tm[2]) {
+          const n = purgeTrash(id);
+          return send(res, 200, { purged: n, state: state() });
+        }
+      }
       const im = url.pathname.match(/^\/api\/projects\/([^/]+)\/images$/);
       if (im) {
         const file = decodeURIComponent(im[1]);
@@ -127,9 +150,9 @@ export function startServer({ port = 4310, open = true, host = "127.0.0.1", quie
           return send(res, 201, { image, state: state() });
         }
         if (req.method === "DELETE") {
-          deleteProjectImage({ file, image: body.image, expect: body.expect });
+          const undo = deleteProjectImage({ file, image: body.image, expect: body.expect });
           refreshSnapshot();
-          return send(res, 200, { state: state() });
+          return send(res, 200, { undo, state: state() });
         }
       }
 
@@ -148,9 +171,9 @@ export function startServer({ port = 4310, open = true, host = "127.0.0.1", quie
           return send(res, 200, { file: saved, state: state() });
         }
         if (req.method === "DELETE" && file) {
-          deleteProject({ file, expect: body.expect });
+          const undo = deleteProject({ file, expect: body.expect });
           refreshSnapshot();
-          return send(res, 200, { state: state() });
+          return send(res, 200, { undo, state: state() });
         }
       }
 
