@@ -508,3 +508,17 @@ kbd { font: 12px ui-monospace, Consolas, monospace; border: 1px solid var(--line
 .pr-step { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .pr-table .pr-x { width: 30px; } .pr-table .pr-x .icon-btn { opacity: 0; } .pr-table tr:hover .pr-x .icon-btn { opacity: 1; }
 .prints .plan-add input[name=report] { flex: 1; }
+
+/* Cart chip in the needs table: this need has a shopping note; hover shows it, click jumps there */
+.buy-chip { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; padding: 1px 8px 1px 6px; border: 1px dashed var(--accent); border-radius: 999px;
+  background: var(--accent-soft); color: var(--accent); font: inherit; font-size: 11.5px; font-weight: 550; line-height: 1.6; cursor: pointer; vertical-align: middle; }
+.buy-chip .i { width: 13px; height: 13px; flex: none; }
+.buy-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.buy-chip:hover, .buy-chip:focus-visible { border-style: solid; }
+.buy-pop { position: fixed; z-index: 60; padding: 10px 12px; border: 1px solid var(--line-2); border-radius: 10px; background: var(--surface); color: var(--ink);
+  box-shadow: var(--shadow-lg); font-size: 12.5px; line-height: 1.45; }
+.buy-pop-h { display: flex; align-items: center; gap: 6px; font-weight: 600; color: var(--accent); margin-bottom: 4px; }
+.buy-pop-h .i { width: 14px; height: 14px; }
+.buy-pop-b { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 240px; overflow-y: auto; }
+.buy-pop-f { margin-top: 6px; font-size: 11.5px; color: var(--ink-3, var(--ink-2)); }
+.shop-row.flash { animation: row-flash 1.1s ease-in-out 2; border-radius: 6px; }
