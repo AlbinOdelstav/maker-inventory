@@ -133,7 +133,7 @@ let S = normalize(BOOT.data || { items: [], projects: [] });
 let route = parseRoute();
 let query = "";
 const ui = { attention: false, category: "", sort: { key: "name", dir: 1 }, project: null, altsOpen: new Set(), lightbox: null, lbArmed: false, showDone: new Set(), needsOpen: new Set(),
-  drawingTab: new Map(), drawZoom: new Map(), drawMap: null, drawArmed: null, drawFlash: null, printFilter: new Map(), shopEdit: null, shopDraft: null };
+  drawingTab: new Map(), drawZoom: new Map(), drawMap: null, drawArmed: null, drawFlash: null, printFilter: new Map(), tableSort: { needs: null, prints: null }, shopEdit: null, shopDraft: null };
 let drawer = null; // { mode: "new"|"edit"|"view", originalId, file, form, dirty, armed }
 let saving = false;
 
@@ -332,6 +332,38 @@ function th(key, label, cls = "") {
   const on = ui.sort.key === key;
   return `<th class="sortable ${cls}" data-sort="${key}">${esc(label)}${on ? `<span class="arrow">${ui.sort.dir > 0 ? "↑" : "↓"}</span>` : ""}</th>`;
 }
+// Sortable headers for the project tables (needs, printed parts). Clicks go ascending, descending, then
+// back to the file's own order. Rows are [row, index] pairs so actions keep pointing at the right row.
+function tableTh(table, key, label, cls = "") {
+  const s = ui.tableSort[table], on = s?.key === key;
+  return `<th class="sortable ${cls}" data-tsort="${table}:${key}"${label ? "" : ` title="${esc(t("ps.label"))}"`} aria-sort="${on ? (s.dir > 0 ? "ascending" : "descending") : "none"}">${esc(label)}${on ? `<span class="arrow">${s.dir > 0 ? "↑" : "↓"}</span>` : ""}</th>`;
+}
+function sortPairs(table, pairs, val) {
+  const s = ui.tableSort[table];
+  if (!s) return pairs;
+  const v = pairs.map(([x, i]) => [x, i, val(x, s.key)]);
+  // Empty values always last, whatever the direction.
+  const empty = (x) => x == null || x === "";
+  return v.sort((a, b) => {
+    const x = a[2], y = b[2];
+    if (empty(x) || empty(y)) return empty(x) && empty(y) ? a[1] - b[1] : empty(x) ? 1 : -1;
+    const c = typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y), undefined, { numeric: true, sensitivity: "base" });
+    return c * s.dir || a[1] - b[1]; // ties keep the file's order
+  }).map(([x, i]) => [x, i]);
+}
+const STATUS_RANK = { MISSING: 0, SHORT: 1, OK: 2 };
+function needSortVal(r, k) {
+  return k === "status" ? STATUS_RANK[r.status] ?? 0 : k === "need" ? r.need : k === "qty" ? Number(r.qty) : k === "have" ? Number(r.got)
+    : k === "from" ? r.from.map(fromLabel).join(", ") : k === "notes" ? [r.optional && t("proj.optional"), r.unverified && t("b.unverified"), r.note].filter(Boolean).join(" ") : "";
+}
+function printSortVal(x, k) {
+  if (k === "part") return x.part;
+  if (k === "size") { const n = String(x.size ?? "").match(/\d+(?:[.,]\d+)?/g); return n ? n.reduce((a, d) => a * Number(d.replace(",", ".")), 1) : null; }
+  if (k === "each") return x.g ?? null;
+  if (k === "printed") return x.qty ? x.done / x.qty : 0;
+  if (k === "left") return x.g != null ? x.g * (x.qty - x.done) : null;
+  return "";
+}
 function qtyCell(it) {
   const u = unitOf(it);
   if (!LIVE) return `<span class="qty-ro">${fmtNum(it.qty ?? 0)} <small>${esc(unitLabel(u))}</small></span>`;
@@ -435,7 +467,7 @@ function projectsView() {
       <span class="pt-meta">${progBar(s)}<span>${esc(t("proj.ready", { a: s.ok, b: p.rows.length }))}${p.example ? " · " + esc(t("proj.example")) : ""}</span></span></button>`;
   }).join("");
   const why = (w) => t("why." + w);
-  const rows = cur.rows.map((r, ri) => {
+  const rows = sortPairs("needs", cur.rows.map((r, i) => [r, i]), needSortVal).map(([r, ri]) => {
     const notes = [r.optional && `<span class="badge b-info">${esc(t("proj.optional"))}</span>`, r.unverified && `<span class="badge b-warn">${esc(t("b.unverified"))}</span>`,
       ...r.from.filter((f) => f.in_use).map((f) => `<span class="badge b-info">${esc(t("proj.inuse", { p: f.in_use }))}</span>`), r.note && `<span class="muted">${esc(r.note)}</span>`].filter(Boolean).join(" ");
     const key = needKey(cur, ri), open = ui.needsOpen.has(key);
@@ -459,7 +491,7 @@ function projectsView() {
       <section class="panel full" id="needs-panel"><div class="panel-h"><h2>${esc(t("proj.needsTitle"))}</h2><div style="display:flex;gap:10px;align-items:center">
         ${cur.rows.length ? `<button type="button" class="btn sm ghost" data-needall="${esc(cur.file)}">${esc(t(allOpen ? "nd.collapseAll" : "nd.expandAll"))}</button>` : ""}
         ${progBar(projStats(cur)).replace('class="prog"', 'class="prog" style="width:110px"')}</div></div>
-        ${cur.rows.length ? `<div style="overflow-x:auto"><table class="proj-table"><thead><tr><th></th><th>${esc(t("proj.need"))}</th><th class="num">${esc(t("proj.qty"))}</th><th class="num">${esc(t("proj.have"))}</th><th class="hide-sm">${esc(t("proj.from"))}</th><th class="hide-sm">${esc(t("proj.notes"))}</th></tr></thead><tbody>${rows}</tbody></table></div>`
+        ${cur.rows.length ? `<div style="overflow-x:auto"><table class="proj-table"><thead><tr>${tableTh("needs", "status", "", "st-col")}${tableTh("needs", "need", t("proj.need"))}${tableTh("needs", "qty", t("proj.qty"), "num")}${tableTh("needs", "have", t("proj.have"), "num")}${tableTh("needs", "from", t("proj.from"), "hide-sm")}${tableTh("needs", "notes", t("proj.notes"), "hide-sm")}</tr></thead><tbody>${rows}</tbody></table></div>`
           : `<div class="empty-mini">${esc(t("proj.noNeeds"))}</div>`}</section>
       ${printsPanel(cur)}
       <section class="panel full"><div class="panel-h"><h2>${esc(t("proj.shop"))}</h2>${buyIdx.length ? `<button class="btn sm" data-act="copy-shop">${icon("copy")}${esc(t("proj.copy"))}</button>` : ""}</div><div class="shop">${shop}</div></section>
@@ -658,7 +690,7 @@ function printsPanel(p) {
   const parts = p.prints.reduce((a, x) => a + x.qty, 0), done = p.prints.reduce((a, x) => a + Math.min(x.done, x.qty), 0);
   const gLeft = p.prints.reduce((a, x) => a + (x.g ?? 0) * (x.qty - x.done), 0), gAll = p.prints.reduce((a, x) => a + (x.g ?? 0) * x.qty, 0);
   const filter = ui.printFilter.get(p.file) ?? "left";
-  const shown = p.prints.map((x, i) => [x, i]).filter(([x]) => filter === "all" || (filter === "left" ? x.done < x.qty : x.done >= x.qty));
+  const shown = sortPairs("prints", p.prints.map((x, i) => [x, i]).filter(([x]) => filter === "all" || (filter === "left" ? x.done < x.qty : x.done >= x.qty)), printSortVal);
   const rows = shown.map(([x, i]) => `<tr class="${x.done >= x.qty ? "pr-done" : ""}">
       <td><span class="pr-name">${x.done >= x.qty ? "✓ " : ""}${esc(x.part)}</span>${x.note ? `<div class="muted" style="font-size:12px">${esc(x.note)}</div>` : ""}</td>
       <td class="hide-sm muted">${esc(x.size ?? "")}</td>
@@ -675,7 +707,7 @@ function printsPanel(p) {
         ${p.prints.length ? `<div class="prog" style="width:140px"><i class="p-ok" style="width:${parts ? (done / parts) * 100 : 0}%"></i></div>` : ""}
         ${edit && p.print_report ? `<button type="button" class="btn sm" data-printimport title="${esc(p.print_report)}">${esc(t("pr.reimport"))}</button>` : ""}</div></div>
     ${p.prints.length ? `<div class="toolbar" style="padding:10px 16px 0">${chips}</div>
-      <div style="overflow-x:auto"><table class="pr-table"><thead><tr><th>${esc(t("pr.part"))}</th><th class="hide-sm">${esc(t("pr.size"))}</th><th class="num hide-sm">${esc(t("pr.each"))}</th><th class="num">${esc(t("pr.printed"))}</th><th class="num hide-sm">${esc(t("pr.left"))}</th><th></th></tr></thead>
+      <div style="overflow-x:auto"><table class="pr-table"><thead><tr>${tableTh("prints", "part", t("pr.part"))}${tableTh("prints", "size", t("pr.size"), "hide-sm")}${tableTh("prints", "each", t("pr.each"), "num hide-sm")}${tableTh("prints", "printed", t("pr.printed"), "num")}${tableTh("prints", "left", t("pr.left"), "num hide-sm")}<th></th></tr></thead>
       <tbody>${rows || `<tr><td colspan="6" class="muted">${esc(t(filter === "left" ? "pr.allDone" : "pr.noneDone"))}</td></tr>`}</tbody></table></div>` : `<div class="empty-mini">${esc(t("pr.none"))}</div>`}
     ${edit ? `<form class="plan-add" data-printimportform><input name="report" class="mono" value="${esc(p.print_report ?? "")}" placeholder="${esc(t("pr.report.ph"))}" spellcheck="false"><button class="btn sm">${esc(t("pr.import"))}</button></form>
       <form class="plan-add" data-addprint><input name="part" placeholder="${esc(t("pr.part"))}" autocomplete="off"><input name="qty" type="number" min="1" value="1" style="max-width:80px" aria-label="${esc(t("f.qty"))}"><input name="g" type="number" min="0" step="any" placeholder="g" style="max-width:90px" aria-label="${esc(t("pr.each"))}"><button class="btn sm">${icon("plus")}${esc(t("pl.add"))}</button></form>` : ""}
@@ -1471,6 +1503,9 @@ document.addEventListener("click", (e) => {
   if (pf && pd) { ui.printFilter.set(pd.file, pf.dataset.printfilter); renderContent(); return; }
   if (tEl.closest("[data-printimport]") && pd) { importPrintList(pd, pd.print_report); return; }
   const allBtn = tEl.closest("[data-needall]");
+  const tsort = tEl.closest("[data-tsort]");
+  if (tsort) { const [tb, k] = tsort.dataset.tsort.split(":"), s = ui.tableSort[tb];
+    ui.tableSort[tb] = s?.key !== k ? { key: k, dir: 1 } : s.dir > 0 ? { key: k, dir: -1 } : null; renderContent(); return; }
   if (allBtn) { const p = S.projects.find((x) => x.file === allBtn.dataset.needall); if (p) { const keys = p.rows.map((_, i) => needKey(p, i)); const all = keys.every((k) => ui.needsOpen.has(k)); keys.forEach((k) => (all ? ui.needsOpen.delete(k) : ui.needsOpen.add(k))); renderContent(); } return; }
   const needRow = tEl.closest("[data-needtoggle]") || (!tEl.closest("a, button, input, select, label") && tEl.closest("tr[data-needrow]"));
   if (needRow) { const k = needRow.dataset.needtoggle || needRow.dataset.needrow; ui.needsOpen.has(k) ? ui.needsOpen.delete(k) : ui.needsOpen.add(k); renderContent(); return; }
