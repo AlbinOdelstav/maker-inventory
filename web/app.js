@@ -4,6 +4,20 @@
 
 const BOOT = window.__BOOT__ || { mode: "snapshot", data: { items: [], projects: [] } };
 const LIVE = BOOT.mode === "live";
+// In the desktop window (Edge/Chrome in app mode, opened with ?desktop) a new tab would open in that
+// browser, not the user's default one, so outside links are handed to the server to open.
+const DESKTOP = LIVE && new URLSearchParams(location.search).has("desktop");
+function openOutside(e) {
+  const a = e.target.closest?.("a[href]");
+  if (!DESKTOP || !a || (e.type === "auxclick" && e.button !== 1)) return;
+  const href = new URL(a.getAttribute("href"), location.href);
+  if (!/^https?:$/.test(href.protocol) || href.origin === location.origin) return;
+  e.preventDefault(); e.stopPropagation();
+  fetch("/api/open-url", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ url: href.href }) })
+    .then((r) => { if (!r.ok) throw new Error(); }).catch(() => window.open(href.href, "_blank", "noopener"));
+}
+document.addEventListener("click", openOutside, true);
+document.addEventListener("auxclick", openOutside, true);
 const FILES = ["filament", "electronics", "hardware", "consumables", "tools"];
 
 // ---------------------------------------------------------------- i18n

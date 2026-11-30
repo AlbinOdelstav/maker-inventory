@@ -210,6 +210,16 @@ export function startServer({ port = 4310, open = true, host = "127.0.0.1", quie
         const path = body.remove ? uninstallHook() : installHook();
         return send(res, 200, { path, state: state() });
       }
+      // The desktop window is Edge/Chrome in app mode, where a new tab opens in that browser. Links go
+      // here instead and open in the user's default browser. Only http(s), and no shell in between.
+      if (req.method === "POST" && url.pathname === "/api/open-url") {
+        const body = await readJson(req);
+        let link;
+        try { link = new URL(String(body.url ?? "")); } catch { throw new InputError("not a link"); }
+        if (!["http:", "https:"].includes(link.protocol)) throw new InputError("links must start with http:// or https://");
+        openExternal(link.href);
+        return send(res, 200, { ok: true });
+      }
       if (req.method === "POST" && url.pathname === "/api/admin/desktop") {
         const body = await readJson(req);
         const path = body.remove ? uninstallDesktop() : installDesktop();
@@ -227,11 +237,15 @@ export function startServer({ port = 4310, open = true, host = "127.0.0.1", quie
   server.listen(port, host, () => {
     const url = `http://localhost:${server.address().port}`;
     if (!quiet) console.log(`maker-inventory running at ${url}  (data: ${DATA})\nCtrl+C to stop.`);
-    if (open) {
-      const [cmd, args] = process.platform === "win32" ? ["cmd", ["/c", "start", "", url]]
-        : process.platform === "darwin" ? ["open", [url]] : ["xdg-open", [url]];
-      spawn(cmd, args, { stdio: "ignore", detached: true }).on("error", () => {}).unref();
-    }
+    if (open) openExternal(url);
   });
   return server;
+}
+
+// Open a link in the user's default browser. On Windows url.dll takes the link as one argument, so
+// characters like & in a query string are not read by a shell.
+function openExternal(link) {
+  const [cmd, args] = process.platform === "win32" ? ["rundll32.exe", ["url.dll,FileProtocolHandler", link]]
+    : process.platform === "darwin" ? ["open", [link]] : ["xdg-open", [link]];
+  spawn(cmd, args, { stdio: "ignore", detached: true, windowsHide: true }).on("error", () => {}).unref();
 }

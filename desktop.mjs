@@ -64,7 +64,8 @@ export async function runDesktop({ port = 4310 } = {}) {
   // A profile of its own makes the window a separate browser process (so we see when it closes)
   // and keeps its size and position apart from your normal browsing.
   const first = !existsSync(PROFILE);
-  const args = [`--app=${url}`, `--user-data-dir=${PROFILE}`, "--no-first-run", "--no-default-browser-check",
+  // ?desktop tells the page it is in the app window, so links open in the default browser (see /api/open-url).
+  const args = [`--app=${url}/?desktop`,`--user-data-dir=${PROFILE}`, "--no-first-run", "--no-default-browser-check",
     "--disable-background-mode", ...(first ? ["--window-size=1280,860"] : [])];
   const started = Date.now();
   const win = spawn(browser, args, { stdio: "ignore" });

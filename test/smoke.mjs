@@ -391,6 +391,9 @@ try {
     tp = (await r.json()).state.projects.find((p) => p.file === "trash-test.yaml");
     assert.deepEqual(tp.needs.map((n) => n.name), ["A", "B", "C"]);
     assert.deepEqual(tp.drawings[0].parts, [{ label: "U1", need: 1 }, { label: "U2", need: 2 }, { label: "U3", need: 3 }, { label: "U9", need: "A" }], "links back in their old place");
+    // Links from the desktop window: only http(s) is opened (successful opens are not tested: they start a browser).
+    for (const bad of ["javascript:alert(1)", "file:///C:/Windows/System32/calc.exe", "not a link", ""])
+      assert.equal((await call("POST", "/api/open-url", { url: bad })).status, 400, `refuses ${bad}`);
     // Moving a need puts it in a new place; numbered drawing links follow their needs.
     r = await call("POST", "/api/projects/trash-test.yaml/move", { list: "needs", from: 2, to: 0, expect: tp.version });
     assert.equal(r.status, 200);
