@@ -391,6 +391,25 @@ try {
     tp = (await r.json()).state.projects.find((p) => p.file === "trash-test.yaml");
     assert.deepEqual(tp.needs.map((n) => n.name), ["A", "B", "C"]);
     assert.deepEqual(tp.drawings[0].parts, [{ label: "U1", need: 1 }, { label: "U2", need: 2 }, { label: "U3", need: 3 }, { label: "U9", need: "A" }], "links back in their old place");
+    // Moving a need puts it in a new place; numbered drawing links follow their needs.
+    r = await call("POST", "/api/projects/trash-test.yaml/move", { list: "needs", from: 2, to: 0, expect: tp.version });
+    assert.equal(r.status, 200);
+    tp = (await r.json()).state.projects.find((p) => p.file === "trash-test.yaml");
+    assert.deepEqual(tp.needs.map((n) => n.name), ["C", "A", "B"]);
+    assert.deepEqual(tp.drawings[0].parts, [{ label: "U1", need: 2 }, { label: "U2", need: 3 }, { label: "U3", need: 1 }, { label: "U9", need: "A" }], "links follow the moved needs");
+    assert.equal((await call("POST", "/api/projects/trash-test.yaml/move", { list: "needs", from: 9, to: 0, expect: tp.version })).status, 409, "unknown row");
+    assert.equal((await call("POST", "/api/projects/trash-test.yaml/move", { list: "drawings", from: 0, to: 0, expect: tp.version })).status, 400, "only listed lists move");
+    r = await call("POST", "/api/projects/trash-test.yaml/move", { list: "needs", from: 0, to: 2, expect: tp.version });
+    tp = (await r.json()).state.projects.find((p) => p.file === "trash-test.yaml");
+    assert.deepEqual(tp.needs.map((n) => n.name), ["A", "B", "C"], "and back again");
+    r = await call("POST", "/api/projects/trash-test.yaml/move", { list: "needs", order: [1, 2, 0], expect: tp.version });
+    tp = (await r.json()).state.projects.find((p) => p.file === "trash-test.yaml");
+    assert.deepEqual(tp.needs.map((n) => n.name), ["B", "C", "A"], "a whole order (a sorted view kept)");
+    assert.equal(tp.drawings[0].parts.find((x) => x.label === "U1").need, 3);
+    assert.equal((await call("POST", "/api/projects/trash-test.yaml/move", { list: "needs", order: [0, 0, 1], expect: tp.version })).status, 409, "not a permutation");
+    r = await call("POST", "/api/projects/trash-test.yaml/move", { list: "needs", order: [2, 0, 1], expect: tp.version });
+    tp = (await r.json()).state.projects.find((p) => p.file === "trash-test.yaml");
+    assert.deepEqual(tp.needs.map((n) => n.name), ["A", "B", "C"]);
     // Picture: moved to the trash, then back.
     r = await call("DELETE", "/api/projects/trash-test.yaml/images", { image: pic, expect: tp.version });
     tr = await r.json();

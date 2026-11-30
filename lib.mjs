@@ -742,6 +742,34 @@ export function deleteNeed({ file, index, expect }) {
   return trashAdd({ kind: "need", label: need.name || describe(need), project: proj.name, data: { file, index: i, need, parts } });
 }
 
+// Put a project list (needs, prints, todos, links, images) in the user's own order: move one row from
+// index `from` to index `to`, or give the whole new `order` (old indexes, e.g. a sorted view to keep).
+// Drawing links that point at needs by number follow the needs.
+export const MOVABLE_LISTS = ["needs", "prints", "todos", "links", "images"];
+export function moveRow({ file, list, from, to, order: given, expect }) {
+  if (!MOVABLE_LISTS.includes(list)) throw new InputError(`cannot reorder ${list}`);
+  const proj = readProject(file, expect);
+  const rows = [...(proj[list] ?? [])];
+  let order = rows.map((_, i) => i);
+  if (given !== undefined) {
+    const ok = Array.isArray(given) && given.length === rows.length && [...given].sort((a, b) => a - b).every((x, i) => x === i);
+    if (!ok) throw new ConflictError(`the ${list} changed; reload and try again`);
+    order = given.map(Number);
+  } else {
+    const f = Number(from), t = Number(to);
+    if (!Number.isInteger(f) || !rows[f]) throw new ConflictError("that row is no longer in the project");
+    if (!Number.isInteger(t) || t < 0 || t >= rows.length) throw new InputError(`no place ${to} in ${list}`);
+    order.splice(t, 0, ...order.splice(f, 1));
+  }
+  if (order.every((x, i) => x === i)) return;
+  const out = { ...proj, [list]: order.map((i) => rows[i]) };
+  if (list === "needs") {
+    const num = new Map(order.map((old, now) => [old + 1, now + 1]));
+    out.drawings = (proj.drawings ?? []).map((d) => withParts(d, (d.parts ?? []).map((x) => (typeof x.need === "number" && num.has(x.need) ? { ...x, need: num.get(x.need) } : x))));
+  }
+  writeProjectFile(file, out);
+}
+
 // Create or update a project. Renaming the project renames its file (unless it is an example).
 // Planning fields the caller leaves out (status, todos, links, images) keep their saved values,
 // so the needs editor and an agent editing needs never wipe the to-do list or pictures.

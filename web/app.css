@@ -204,7 +204,7 @@ td.specs { font-size: 12.5px; color: var(--muted); max-width: 260px; }
 .st { font-weight: 700; width: 20px; display: inline-block; text-align: center; }
 .st-OK { color: var(--ok); } .st-SHORT { color: var(--warn); } .st-MISSING { color: var(--bad); }
 .proj-table td { vertical-align: top; }
-.proj-table td:nth-child(2) { min-width: 240px; }
+.proj-table td:nth-child(3) { min-width: 240px; }
 .proj-table td.num { white-space: nowrap; }
 .proj-table td:last-child { min-width: 200px; max-width: 340px; font-size: 12.5px; line-height: 1.45; }
 .alt-toggle { display: inline-flex; align-items: center; gap: 4px; margin-left: 6px; padding: 1px 8px; border: 1px solid var(--line);
@@ -454,7 +454,7 @@ kbd { font: 12px ui-monospace, Consolas, monospace; border: 1px solid var(--line
 /* ---------- expandable need rows ---------- */
 .proj-table tr.need-row { cursor: pointer; }
 .proj-table tr.need-row:hover td { background: var(--hover); }
-.proj-table tr.need-row td:first-child { white-space: nowrap; }
+.proj-table tr.need-row td:nth-child(2) { white-space: nowrap; }
 .need-chev { border: 0; background: none; color: var(--faint); font-size: 12px; width: 18px; padding: 0; cursor: pointer; transition: transform .15s; vertical-align: 1px; }
 .need-chev:hover { color: var(--ink); }
 .need-chev[aria-expanded="true"] { transform: rotate(90deg); color: var(--accent); }
@@ -522,3 +522,38 @@ kbd { font: 12px ui-monospace, Consolas, monospace; border: 1px solid var(--line
 .buy-pop-b { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 240px; overflow-y: auto; }
 .buy-pop-f { margin-top: 6px; font-size: 11.5px; color: var(--ink-3, var(--ink-2)); }
 .shop-row.flash { animation: row-flash 1.1s ease-in-out 2; border-radius: 6px; }
+
+/* ---------- row numbers and moving rows by hand ---------- */
+/* "#" is the row's place in the file; the grip next to it drags the row (or moves it with ↑/↓). */
+.rn-col { width: 1%; white-space: nowrap; }
+th.rn-col, .shop-head .rn-col { text-align: right; }
+.rn { display: inline-flex; align-items: center; justify-content: flex-end; gap: 2px; min-width: 38px; color: var(--faint); font-size: 12px; font-variant-numeric: tabular-nums; }
+.rn-n { min-width: 1.6em; text-align: right; }
+.grip { display: inline-flex; padding: 2px 0; border: 0; border-radius: 4px; background: none; color: var(--faint); cursor: grab; opacity: 0; transition: opacity .12s; }
+.grip .i { width: 14px; height: 14px; stroke-width: 2.6; }
+.grip:hover { color: var(--ink); background: var(--hover); }
+.grip:active { cursor: grabbing; }
+.grip:focus-visible { opacity: 1; outline: 2px solid var(--focus); }
+[data-moverow]:hover .grip { opacity: 1; }
+@media (hover: none) { .grip { opacity: 1; } }
+.moving { opacity: .4; }
+tr.drop-before > td { box-shadow: inset 0 2px 0 var(--accent); }
+tr.drop-after > td { box-shadow: inset 0 -2px 0 var(--accent); }
+li.drop-before, .shop-row.drop-before { box-shadow: 0 -2px 0 var(--accent); }
+li.drop-after, .shop-row.drop-after { box-shadow: 0 2px 0 var(--accent); }
+figure.drop-before { box-shadow: -4px 0 0 -1px var(--accent); border-radius: 8px; }
+figure.drop-after { box-shadow: 4px 0 0 -1px var(--accent); border-radius: 8px; }
+.todo .rn, .links .rn { min-width: 34px; margin-left: -6px; }
+.gallery figure { position: relative; }
+.gallery .fig-grip { position: absolute; top: 6px; left: 6px; z-index: 1; width: auto; aspect-ratio: auto; padding: 3px; border: 0; border-radius: 6px; background: var(--surface); color: var(--ink-2); box-shadow: var(--shadow); cursor: grab; }
+/* Shopping list: a header row with sortable columns lined up with the rows below. */
+/* Same look as the table headers (th): full width, surface-2 background, a line under it. */
+.shop-head { margin: -12px -16px 0; padding: 9px 16px; background: var(--surface-2); border-bottom: 1px solid var(--line); }
+.shop-head .shop-line > span { font-size: 12px; font-weight: 600; color: var(--muted); white-space: nowrap; user-select: none; }
+.shop-head .sortable { cursor: pointer; } .shop-head .sortable:hover { color: var(--ink); }
+.shop-line > .rn-col { flex: none; width: 40px; }
+.shop-qty { flex: none; width: 74px; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.shop-price-h { flex: none; width: 112px; text-align: right; padding-right: 22px; box-sizing: border-box; }
+.shop-price { width: 112px; justify-content: flex-end; }
+.shop-row .shop-note, .shop-row .shop-note-edit { margin-left: 50px; }
+.shop-total .grow { padding-left: 50px; }

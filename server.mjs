@@ -10,7 +10,7 @@ import { DATA, ROOT, PROJ_DIR, SKILL_PATH, loadInventoryWithVersions, loadProjec
   copyExampleProject, adjustStock, validateAll, installSkill, skillStatus, ConflictError, InputError,
   addProjectImage, deleteProjectImage, mediaFile, IMAGE_MAX_BYTES, loadCadLibrary, cadLibraryVersion, cadWarnings,
   hookStatus, installHook, uninstallHook, CLAUDE_SETTINGS, drawingFile, importPrints,
-  deleteNeed, listTrash, trashVersion, restoreTrash, purgeTrash } from "./lib.mjs";
+  deleteNeed, moveRow, listTrash, trashVersion, restoreTrash, purgeTrash } from "./lib.mjs";
 
 const IMAGE_MIME = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", gif: "image/gif" };
 import { renderApp } from "./html.mjs";
@@ -116,6 +116,14 @@ export function startServer({ port = 4310, open = true, host = "127.0.0.1", quie
         const result = importPrints({ file: decodeURIComponent(pi[1]), report: body.report, expect: body.expect });
         refreshSnapshot();
         return send(res, 200, { ...result, state: state() });
+      }
+      // Reorder a project list (needs, prints, todos, links, images): { list, from, to } or { list, order }, + expect.
+      const mv = url.pathname.match(/^\/api\/projects\/([^/]+)\/move$/);
+      if (mv && req.method === "POST") {
+        const body = await readJson(req);
+        moveRow({ file: decodeURIComponent(mv[1]), list: body.list, from: body.from, to: body.to, order: body.order, expect: body.expect });
+        refreshSnapshot();
+        return send(res, 200, { state: state() });
       }
       const nm = url.pathname.match(/^\/api\/projects\/([^/]+)\/needs\/(\d+)$/);
       if (nm && req.method === "DELETE") {
