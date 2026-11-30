@@ -557,3 +557,13 @@ figure.drop-after { box-shadow: 4px 0 0 -1px var(--accent); border-radius: 8px; 
 .shop-price { width: 112px; justify-content: flex-end; }
 .shop-row .shop-note, .shop-row .shop-note-edit { margin-left: 50px; }
 .shop-total .grow { padding-left: 50px; }
+/* Shopping notes fold away: the Note column marks rows that have one, and the row expands to show it. */
+.shop-notecol { flex: none; width: 92px; text-align: center; }
+.shop-row.has-note > .shop-line { cursor: pointer; }
+.shop-row.has-note:hover { background: var(--hover); }
+.note-mark { display: inline-flex; align-items: center; gap: 2px; padding: 2px 6px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface-2); color: var(--muted); cursor: pointer; }
+.note-mark .i { width: 14px; height: 14px; }
+.note-mark .chev { font-size: 10px; transition: transform .15s; }
+.note-mark:hover { color: var(--ink); border-color: var(--accent); }
+.note-mark[aria-expanded="true"] { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
+.note-mark[aria-expanded="true"] .chev { transform: rotate(180deg); }
