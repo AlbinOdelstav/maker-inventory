@@ -12,10 +12,22 @@ those files, and answer **"do I have everything for this idea, and what do I nee
   - **Items:** a dashboard, sortable tables per section and filament color swatches. Add, edit
     and delete items in a side panel, and use +/- buttons for quick stock changes.
   - **Projects:** create and edit projects and list what each one needs. The app shows what you
-    have and what to buy. You can add a bought part to stock straight from the shopping list,
-    and **mark a project as built**, which either subtracts the parts or marks them as in use.
+    have and what to buy, and **mark a project as built**, which either subtracts the parts or marks
+    them as in use. Each project opens on an **overview** (parts at home and on the way, purchases,
+    prints, next to-dos, latest picture); the tabs Needs, Purchases, Prints, Drawings and
+    Planning each have the full view. The address names the tab (`#/projects/<file>/buy/ordered`).
+  - **Purchases:** what is left to buy goes through three stages, each with its own list and total:
+    **Shopping list** (still to look into) → ✓ **Planned** (found, not ordered, can still change)
+    → **Ordered** (dated; mark one row, a selection or all planned rows at once). Press **Received**
+    on an ordered row when it arrives: it is added to stock (the shopping note, with its shop and
+    links, goes into the item's **source**) and shows as at home under Needs. **Received all**
+    (click twice) adds every ordered row that already points at a stock item, then opens the
+    prefilled new-item form for each of the others in turn (close a form to stop). Ordered
+    rows show as "on the way" in Needs, in the progress bars and on the dashboard.
   - **Planning:** each project has a status (idea, planning, building, done, paused), a to-do
-    list, links (CAD model, guides, shops) and pictures. Add pictures with a button, by dropping
+    list and pictures. Links live with the thing they are about: a shop link in a need's shopping
+    note, and where a part came from in the item's **source** (shop, product link, kit), so you can
+    check it or buy more from the same place. Add pictures with a button, by dropping
     them on the page or by pasting with Ctrl+V.
   - **Settings:** language (English/Swedish), theme, a data check, a snapshot rebuild and
     installation of the agent skill.
@@ -98,28 +110,31 @@ node inv.mjs adjust uno +2         # stock change: bought +n, used up -n (same s
 node inv.mjs validate             # after every change (also rebuilds overview.html)
 node inv.mjs html                 # rebuild overview.html only
 node inv.mjs cad                  # CAD dimension links: linked, broken, missing
-node inv.mjs project [<project>]  # list projects, or one project's status, numbered to-dos, links, needs
-node inv.mjs project-update <project> '<json>' [--dry-run]   # tick/add/edit to-dos, links, status
+node inv.mjs project [<project>]  # list projects, or one project's status, numbered to-dos, needs
+node inv.mjs project-update <project> '<json>' [--dry-run]   # tick/add/edit to-dos, status, needs
 node inv.mjs install-hook [--remove]   # Claude Code sync reminder (see "Workflow with an agent")
 node inv.mjs prints-import <project> [<build_report.txt>]   # print list from a CAD build report
 ```
 
-`project-update` takes a small change list; to-dos and links are referred to by number (from
+`project-update` takes a small change list; to-dos are referred to by number (from
 `project`), exact text, or a part of the text that matches only one:
 
 ```json
 { "todos": { "done": [3, "print the base"], "undo": [], "add": ["Order springs"], "remove": [],
              "edit": [{ "ref": 4, "text": "Solder the LEDs" }] },
-  "links": { "add": [{ "title": "Datasheet", "url": "https://…" }], "remove": [] },
   "needs": { "purpose": [{ "ref": 2, "text": "Lights the shade; 12 V strip, cut to 30 cm" }],
-             "buy": [{ "ref": 2, "note": "Local shop\nhttps://…\ncheaper as a 10-pack", "price": 8 }],
-             "note": [{ "ref": 3, "text": "Reuse the screws from v1" }] },
+             "buy": [{ "ref": 2, "note": "Local shop\nhttps://…\ncheaper as a 10-pack", "price": 8, "stage": "planned" }],
+             "note": [{ "ref": 3, "text": "Reuse the screws from v1" }],
+             "needed": [{ "ref": 4, "value": "unsure" }] },
   "status": "building", "notes_append": "2026-11-27: chose white LEDs" }
 ```
 
 Needs are referred to by their number in `project`'s Needs list, or a unique part of the name.
 `buy` replaces the need's shopping note ("" clears it) and sets `price`, what buying the row costs
-(a number, "" clears it; left out, it is kept). `note` replaces the need's own note.
+(a number, "" clears it; left out, it is kept). `stage` moves the row: `explore` (shopping list),
+`planned` or `ordered` (dated today, or give `ordered: "YYYY-MM-DD"`); left out, it is kept. The
+older `ready: true` / `false` still means planned / explore. `note` replaces the need's own note. `needed`
+says whether the part is needed: `yes`, `unsure` (not decided yet, check before buying) or `optional`.
 
 `<project>` is a file in `projects/` (with or without `.yaml`), an example name such as
 `plant-watering`, or a path.
@@ -164,7 +179,7 @@ test/smoke.mjs       npm test
 | `location` | – | where it is |
 | `in_use` | – | built into a project (counts as owned, but flagged) |
 | `verified` | – | `false` = not checked in the drawer yet |
-| `source`, `notes` | – | free text |
+| `source`, `notes` | – | free text; `source` is where it came from (shop, product link, kit) |
 
 ## CAD dimensions
 
@@ -219,12 +234,12 @@ needs:
     qty: 1
   - id: sg90-servo                          # exactly this item
     qty: 2
-    optional: true
+    optional: true                          # nice to have; or unsure: true = not decided if it is needed
   - name: Enclosure
     match: { material: PETG, color: green }
     qty: 180
     unit: g
-    buy: { note: "Local shop, https://example.com/petg", price: 20 }   # shopping note (shop, links, anything) + what it costs
+    buy: { note: "Local shop, https://example.com/petg", price: 20, stage: ordered, ordered: 2026-12-04 }   # shopping note (shop, links, anything), what it costs, stage: planned | ordered (+ the day ordered); no stage = still on the shopping list
 ```
 
 Planning fields are optional:
@@ -235,8 +250,6 @@ folder: C:/Users/you/Cad/plant-watering   # the project's own files (CAD, BOM, l
 todos:
   - { text: Print the enclosure, done: true }
   - { text: Solder the pump driver }
-links:
-  - { title: CAD model, url: https://example.com/model }
 images:
   - { file: media/plant-watering/20261121193000.jpg, caption: First test fit }
 drawings:                 # SVGs read from where they are, labels linked to needs

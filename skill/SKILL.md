@@ -39,8 +39,8 @@ Projects you write show up in the app's Projects page, where the user can also c
 them, add bought parts to stock and mark a project as built.
 
 A project file can also hold planning: `status` (idea | planning | building | done | paused),
-`todos` (`{ text, done }`), `links` (`{ title, url }`, http/https only) and `images` (added in the
-app). When the user asks to plan a project, write the to-dos there, and tick them off when they
+`todos` (`{ text, done }`) and `images` (added in the app). Links go with the thing they are about:
+a shop link in the need's `buy.note`, and where a part came from in the item's `source`, not in the project. When the user asks to plan a project, write the to-dos there, and tick them off when they
 say a step is done. Keep the existing entries when you edit a project file.
 
 The user can also edit stock in the web app (`node {{TOOL_DIR}}/inv.mjs app`, http://localhost:4310),

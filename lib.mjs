@@ -57,6 +57,13 @@ export function loadProjects(inv) {
 // the note (shop · price, then the link, then the old note) so nothing is hidden or uneditable.
 // buy.price is separate: a number, what buying the row would cost, so the shopping list can add it up.
 // A price in a file that is not a number is moved to the top of the note instead of being lost.
+// buy.stage is where the row is on its way in: none = still to explore (shopping list), "planned" = looked
+// into and picked, not ordered yet (can still change), "ordered" = ordered and waiting for it (buy.ordered is
+// the day, YYYY-MM-DD). Older files say ready: true for planned. When it arrives it is added to stock and the
+// stage is cleared.
+export const BUY_STAGES = ["planned", "ordered"];
+const dayStr = (v) => (v instanceof Date && !isNaN(v) ? v.toISOString().slice(0, 10) : /^\d{4}-\d{2}-\d{2}$/.test(String(v ?? "").trim()) ? String(v).trim() : undefined);
+export const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 export function foldBuy(buy) {
   if (!buy || typeof buy !== "object") return undefined;
   const s = (v) => String(v ?? "").trim();
@@ -65,7 +72,10 @@ export function foldBuy(buy) {
   const badPrice = price === undefined && s(buy.price) ? s(buy.price) : "";
   const lines = [[s(buy.where), s(buy.est_price), badPrice].filter(Boolean).join(" · "), s(buy.link)].filter((l) => l && !note.includes(l));
   const all = [...lines, note].filter(Boolean).join("\n");
-  const out = { ...(all ? { note: all } : {}), ...(price !== undefined ? { price } : {}) };
+  const st = String(buy.stage ?? "").trim().toLowerCase();
+  const stage = BUY_STAGES.includes(st) ? st : buy.ready === true || buy.ready === "true" ? "planned" : undefined;
+  const ordered = stage === "ordered" ? dayStr(buy.ordered) : undefined;
+  const out = { ...(all ? { note: all } : {}), ...(price !== undefined ? { price } : {}), ...(stage ? { stage } : {}), ...(ordered ? { ordered } : {}) };
   return Object.keys(out).length ? out : undefined;
 }
 // A price from the app or an agent: 49, "49,90", "49.90 kr", "1 299 kr". Empty or null -> undefined.
@@ -176,7 +186,7 @@ export function computeCheck(inv, proj) {
     const unit = need.unit ?? (cands[0] ? unitOf(cands[0]) : need.match?.material ? "g" : "pcs");
     const alternatives = status !== "OK" && need.match ? findAlternatives(inv, need.match, cands) : [];
     rows.push({ need: describe(need), qty, unit, got, status, from, alternatives,
-      unverified: from.some((f) => !f.verified), optional: !!need.optional, buy: foldBuy(need.buy), note: need.note,
+      unverified: from.some((f) => !f.verified), optional: !!need.optional, unsure: !need.optional && !!need.unsure, buy: foldBuy(need.buy), note: need.note,
       purpose: need.purpose, match: need.match, id: need.id });
   }
   return rows;
@@ -521,7 +531,7 @@ export function purgeTrash(id) {
 
 // ---------- projects ----------
 const PROJECT_HEADER = "# Project: needs and planning. Edited in the maker-inventory app or by hand; format: README.md \"Project file\".";
-const NEED_ORDER = ["name", "purpose", "id", "match", "qty", "unit", "optional", "note", "buy"];
+const NEED_ORDER = ["name", "purpose", "id", "match", "qty", "unit", "optional", "unsure", "note", "buy"];
 const MATCH_ORDER = ["file", "category", "material", "color", "finish", "brand", "tags", "specs", "text"];
 const orderKeys = (o, order) => { const r = {}; for (const k of order) if (k in o) r[k] = o[k]; for (const k of Object.keys(o)) if (!(k in r)) r[k] = o[k]; return r; };
 const projPath = (file) => {
@@ -536,7 +546,9 @@ function cleanNeed(raw) {
   const str = (v) => (typeof v === "string" ? v.trim() : v);
   for (const k of ["name", "purpose", "id", "unit", "note"]) if (str(raw[k])) n[k] = str(raw[k]);
   if (raw.qty !== undefined && raw.qty !== "") n.qty = Number(raw.qty);
+  // Is it needed? optional = nice to have, unsure = not decided yet (check before buying). Never both.
   if (raw.optional) n.optional = true;
+  else if (raw.unsure) n.unsure = true;
   if (!n.id && raw.match && typeof raw.match === "object") {
     const m = {};
     for (const [k, v] of Object.entries(raw.match)) {
@@ -784,6 +796,12 @@ export function saveProject({ originalFile, project, expect }) {
   let file = originalFile;
   const saved = originalFile ? readProject(originalFile, expect) : {};
   Object.assign(clean, cleanPlan(Object.fromEntries(PLAN_FIELDS.map((k) => [k, project[k] !== undefined ? project[k] : saved[k]]))));
+  // Drawing links point at needs by number. When the caller says where each need was before
+  // (needFrom[i] = old index, null = new), links follow their need and links to removed needs go.
+  if (project.drawings === undefined && Array.isArray(project.needFrom) && project.needFrom.length === clean.needs.length && clean.drawings) {
+    const num = new Map(project.needFrom.flatMap((old, now) => (Number.isInteger(old) ? [[old + 1, now + 1]] : [])));
+    clean.drawings = clean.drawings.map((d) => withParts(d, (d.parts ?? []).flatMap((x) => (typeof x.need !== "number" ? [x] : num.has(x.need) ? [{ ...x, need: num.get(x.need) }] : []))));
+  }
   const wanted = projectFileName(clean.name);
   if (!originalFile || (!originalFile.startsWith("_") && wanted !== originalFile)) {
     file = wanted;
@@ -810,8 +828,8 @@ export function findProjectFile(query) {
 }
 
 // Apply a small change list to a project's planning (used by agents after a work session):
-//   { status, notes_append, todos: { done, undo, remove, add, edit: [{ ref, text }] }, links: { add: [{ title, url }], remove },
-//     needs: { purpose: [{ ref, text }] }, folder,
+//   { status, notes_append, todos: { done, undo, remove, add, edit: [{ ref, text }] }, links: { remove } (old links only),
+//     needs: { purpose: [{ ref, text }], buy: [{ ref, note, price, stage, ordered }], note, needed: [{ ref, value: yes|unsure|optional }] }, folder,
 //     prints: { printed: [{ ref, n }], set: [{ ref, done }] },
 //     drawings: { add: [{ title, file }], remove: [ref], map: [{ drawing, label, need }], unmap: [{ drawing, label }] } }
 // A ref is a 1-based number, the exact text, or a part of the text that matches only one entry.
@@ -853,6 +871,9 @@ export function updateProjectPlan({ file, patch, expect, dryRun = false }) {
   const dropLinks = new Set((l.remove ?? []).map((ref) => find(links, ref, "url", "link")));
   for (const i of dropLinks) changes.push(`remove link: ${links[i].title || links[i].url}`);
   const keptLinks = links.filter((_, i) => !dropLinks.has(i));
+  // Project-wide links are no longer added: a link belongs with the thing it is about, in a need's
+  // shopping note (needs.buy) or an item's source. Old links in a file are kept and can be removed.
+  if ((l.add ?? []).length) throw new InputError("projects no longer take links: put a shop link in the need's shopping note (needs.buy) and where a part came from in the item's source");
   for (const link of l.add ?? []) {
     const add = typeof link === "string" ? { url: link } : link;
     if (keptLinks.some((x) => norm(x.url) === norm(add.url))) { changes.push(`link already there: ${add.url}`); continue; }
@@ -868,7 +889,9 @@ export function updateProjectPlan({ file, patch, expect, dryRun = false }) {
   // Shopping note of a need: needs.buy [{ ref, note }] replaces it ("" clears it). where / est_price / link
   // are still accepted and added to the top of the note, unless the note already says them.
   // price sets what buying the row costs (a number; "" or null clears it). Left out, it is kept.
-  for (const { ref, note, price, ...old } of p.needs?.buy ?? []) {
+  // stage: "explore" (shopping list), "planned" or "ordered"; ordered: the day it was ordered (default today).
+  // The older ready: true / false means planned / explore. Left out, the stage is kept.
+  for (const { ref, note, price, ready, stage, ordered, ...old } of p.needs?.buy ?? []) {
     const i = find(needs.map((n) => ({ name: n.name ?? n.id ?? "" })), ref, "name", "need");
     if (old.link && !/^https?:\/\/\S+$/i.test(String(old.link).trim())) throw new InputError(`buy link must start with http:// or https://: ${old.link}`);
     const was = foldBuy(needs[i].buy) ?? {}, name = needs[i].name ?? needs[i].id;
@@ -877,8 +900,29 @@ export function updateProjectPlan({ file, patch, expect, dryRun = false }) {
     if (after !== before) changes.push(`buy: ${name} -> ${after ? `note: ${after.split(/\r?\n/)[0]}${after.includes("\n") ? " …" : ""}` : "note removed"}`);
     const pr = price !== undefined ? parsePrice(price) : was.price;
     if (pr !== was.price) changes.push(`price: ${name} -> ${pr ?? "(none)"}`);
-    const b = { ...(after ? { note: after } : {}), ...(pr !== undefined ? { price: pr } : {}) };
+    if (ready !== undefined && typeof ready !== "boolean") throw new InputError(`buy ready must be true or false, not "${ready}"`);
+    let st = stage === undefined || stage === null ? stage : String(stage).trim().toLowerCase();
+    if (st !== undefined && st !== null && !["explore", "", ...BUY_STAGES].includes(st)) throw new InputError(`buy stage must be explore, planned or ordered, not "${stage}"`);
+    if (st === undefined && ready !== undefined) st = ready ? "planned" : "explore";
+    const sg = st === undefined ? was.stage : BUY_STAGES.includes(st) ? st : undefined;
+    if (ordered !== undefined && !dayStr(ordered)) throw new InputError(`buy ordered must be a date (YYYY-MM-DD), not "${ordered}"`);
+    const od = sg !== "ordered" ? undefined : ordered !== undefined ? dayStr(ordered) : was.stage === "ordered" && was.ordered ? was.ordered : today();
+    if (sg !== was.stage) changes.push(`stage: ${name} -> ${sg ?? "explore"}${od ? ` (${od})` : ""}`);
+    else if (od !== was.ordered && sg === "ordered") changes.push(`ordered: ${name} -> ${od}`);
+    const b = { ...(after ? { note: after } : {}), ...(pr !== undefined ? { price: pr } : {}), ...(sg ? { stage: sg } : {}), ...(od ? { ordered: od } : {}) };
     if (Object.keys(b).length) needs[i].buy = b; else delete needs[i].buy;
+  }
+  // Is it needed: needs.needed [{ ref, value: "yes" | "unsure" | "optional" }].
+  for (const { ref, value } of p.needs?.needed ?? []) {
+    const i = find(needs.map((n) => ({ name: n.name ?? n.id ?? "" })), ref, "name", "need");
+    const v = String(value ?? "").trim().toLowerCase();
+    if (!["yes", "unsure", "optional"].includes(v)) throw new InputError(`needed must be yes, unsure or optional, not "${value}"`);
+    const was = needs[i].optional ? "optional" : needs[i].unsure ? "unsure" : "yes";
+    if (was !== v) {
+      changes.push(`needed: ${needs[i].name ?? needs[i].id} -> ${v}`);
+      delete needs[i].optional; delete needs[i].unsure;
+      if (v !== "yes") needs[i][v] = true;
+    }
   }
   // A need's note: needs.note [{ ref, text }] replaces it ("" clears it).
   for (const { ref, text } of p.needs?.note ?? []) {

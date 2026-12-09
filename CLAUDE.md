@@ -15,6 +15,8 @@ way. When you add an agent-facing capability, add its UI in the same change.
 
 - **The inventory files are the truth.** Never claim the user owns something that is not in
   `inventory/`. Items with `verified: false` are guesses: say so.
+- Drawing links in a project (`drawings[].parts[].need`) point at needs by number. Add new needs at
+  the end; if you insert, remove or reorder needs by editing YAML, renumber those links in the same edit.
 - Use `node inv.mjs check <project>` to compare needs instead of counting in your head. It makes
   sure two needs never use the same part.
 - **Change stock only when the user says something was bought, used, broken, moved or counted.**

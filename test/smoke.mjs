@@ -180,19 +180,19 @@ try {
     assert.match(upd(JSON.stringify({ todos: { done: [1], add: ["Paint it"] } }), "--dry-run"), /would done: Print the base\nwould add: Paint it/);
     assert.equal(JSON.parse(run("project", "lampa", "--json")).todos.length, 2, "dry run writes nothing");
     const out1 = upd(JSON.stringify({ todos: { done: ["print"], undo: [2], add: ["Paint it", "paint it"], edit: [{ ref: 2, text: "Solder the LEDs" }] },
-      links: { add: [{ title: "Guide", url: "https://example.com/guide" }, "https://example.com/cad"] }, status: "done", notes_append: "2026-11-27: white LEDs" }));
+      status: "done", notes_append: "2026-11-27: white LEDs" }));
     assert.match(out1, /done: Print the base/); assert.match(out1, /add: Paint it/); assert.match(out1, /already listed: paint it/);
-    assert.match(out1, /link already there: https:\/\/example.com\/cad/); assert.match(out1, /status: building -> done/);
+    assert.match(out1, /status: building -> done/);
     const pj2 = JSON.parse(run("project", "lampa", "--json"));
     assert.deepEqual(pj2.todos.map((x) => [x.text, x.done]), [["Print the base", true], ["Solder the LEDs", false], ["Paint it", false]]);
-    assert.equal(pj2.links.length, 2); assert.equal(pj2.status, "done"); assert.equal(pj2.notes, "2026-11-27: white LEDs");
+    assert.equal(pj2.links.length, 1, "an old project link is kept"); assert.equal(pj2.status, "done"); assert.equal(pj2.notes, "2026-11-27: white LEDs");
     assert.equal(pj2.needs.ok + pj2.needs.short + pj2.needs.missing, proj.needs.length, "needs are kept");
-    upd(JSON.stringify({ todos: { remove: ["paint"] }, links: { remove: ["guide"] }, status: "" }));
+    upd(JSON.stringify({ todos: { remove: ["paint"] }, links: { remove: ["cad"] }, status: "" }));
     const pj3 = JSON.parse(run("project", "lampa", "--json"));
-    assert.equal(pj3.todos.length, 2); assert.equal(pj3.links.length, 1); assert.equal(pj3.status, null);
+    assert.equal(pj3.todos.length, 2); assert.equal(pj3.links.length, 0, "old links can be removed"); assert.equal(pj3.status, null);
     const fails = (json) => { try { upd(json); return false; } catch { return true; } };
     assert.ok(fails(JSON.stringify({ todos: { done: [9] } })), "unknown to-do number");
-    assert.ok(fails(JSON.stringify({ links: { add: ["javascript:alert(1)"] } })), "http(s) links only");
+    assert.ok(fails(JSON.stringify({ links: { add: ["https://example.com/guide"] } })), "projects take no new links: they go in a shopping note or an item's source");
     assert.ok(fails(JSON.stringify({ status: "someday" })), "known statuses only");
     // What each part is for: kept through saves, shown by project/check, set by project-update.
     const pjN = JSON.parse(run("project", "lampa", "--json"));
@@ -204,6 +204,18 @@ try {
     assert.equal(JSON.parse(run("check", "lampa-v2", "--json")).rows[2].purpose, "Fäster foten");
     assert.match(run("check", "lampa-v2"), /for: Fäster foten/);
     assert.ok(fails(JSON.stringify({ needs: { purpose: [{ ref: 9, text: "x" }] } })), "unknown need number");
+    // Is it needed: yes / unsure / optional, never both flags.
+    assert.match(upd(JSON.stringify({ needs: { needed: [{ ref: "skruv", value: "unsure" }] } })), /needed: Skruv -> unsure/);
+    let lv = JSON.parse(run("check", "lampa-v2", "--json")).rows[2];
+    assert.equal(lv.unsure, true); assert.equal(lv.optional, false);
+    assert.match(run("check", "lampa-v2"), /unsure if needed/);
+    upd(JSON.stringify({ needs: { needed: [{ ref: "skruv", value: "optional" }] } }));
+    lv = JSON.parse(run("check", "lampa-v2", "--json")).rows[2];
+    assert.equal(lv.unsure, false); assert.equal(lv.optional, true);
+    upd(JSON.stringify({ needs: { needed: [{ ref: "skruv", value: "yes" }] } }));
+    lv = JSON.parse(run("check", "lampa-v2", "--json")).rows[2];
+    assert.equal(lv.unsure || lv.optional, false);
+    assert.ok(fails(JSON.stringify({ needs: { needed: [{ ref: 1, value: "maybe" }] } })), "known needed values only");
     // Shopping note and own note, per need. The shopping note is one text; it replaces the old one.
     assert.match(upd(JSON.stringify({ needs: { buy: [{ ref: "skruv", note: "Kjell har 10-pack\nbilligare" }], note: [{ ref: 1, text: "Lånas från lampa v1" }] } })),
       /buy: Skruv -> note: Kjell har 10-pack …\nnote: Kort -> Lånas från lampa v1/);
@@ -222,7 +234,27 @@ try {
     assert.deepEqual(JSON.parse(run("check", "lampa-v2", "--json")).rows[2].buy, { price: 49.9 });
     assert.doesNotMatch(upd(JSON.stringify({ needs: { buy: [{ ref: "skruv", note: "Kjell" }] } })), /price:/, "a note alone keeps the price");
     assert.deepEqual(JSON.parse(run("check", "lampa-v2", "--json")).rows[2].buy, { note: "Kjell", price: 49.9 });
-    assert.match(run("check", "lampa-v2"), /- \[ \] Skruv: 4 pcs – 49\.9\n  Kjell[\s\S]*Total: 49\.9\n$/);
+    assert.match(run("check", "lampa-v2"), /- \[ \] Skruv: 4 pcs – 49\.9\n  Kjell[\s\S]*Total: 49\.9\n\nStages: 1 to explore \(49\.9\), 0 planned, 0 ordered\n$/);
+    // Purchase stages: explore -> planned -> ordered (dated). Kept when the note or price changes.
+    const buyOf = () => JSON.parse(run("check", "lampa-v2", "--json")).rows[2].buy;
+    assert.match(upd(JSON.stringify({ needs: { buy: [{ ref: "skruv", ready: true }] } })), /stage: Skruv -> planned/, "the older ready: true means planned");
+    assert.deepEqual(buyOf(), { note: "Kjell", price: 49.9, stage: "planned" });
+    upd(JSON.stringify({ needs: { buy: [{ ref: "skruv", note: "Kjell, 10-pack", price: 39 }] } }));
+    assert.equal(buyOf().stage, "planned", "note and price keep the stage");
+    assert.match(run("check", "lampa-v2"), /Skruv: 4 pcs – 39 \[planned\][\s\S]*Stages: 0 to explore, 1 planned \(39\), 0 ordered/);
+    assert.match(upd(JSON.stringify({ needs: { buy: [{ ref: "skruv", stage: "ordered" }] } })), /stage: Skruv -> ordered \(\d{4}-\d\d-\d\d\)/, "ordered is dated today");
+    assert.match(buyOf().ordered, /^\d{4}-\d\d-\d\d$/);
+    assert.match(upd(JSON.stringify({ needs: { buy: [{ ref: "skruv", ordered: "2026-12-01" }] } })), /ordered: Skruv -> 2026-12-01/);
+    assert.match(run("check", "lampa-v2"), /\[ordered 2026-12-01\][\s\S]*1 ordered \(39\)/);
+    assert.match(run("project", "lampa-v2"), /stage: ordered \(2026-12-01\)/);
+    assert.equal(JSON.parse(run("project", "lampa-v2", "--json")).needs.open[0].stage, "ordered");
+    assert.ok(fails(JSON.stringify({ needs: { buy: [{ ref: "skruv", stage: "shipped" }] } })), "known stages only");
+    assert.ok(fails(JSON.stringify({ needs: { buy: [{ ref: "skruv", ordered: "igår" }] } })), "ordered is a date");
+    assert.ok(fails(JSON.stringify({ needs: { buy: [{ ref: "skruv", ready: "yes" }] } })), "ready is true or false");
+    upd(JSON.stringify({ needs: { buy: [{ ref: "skruv", stage: "planned" }] } }));
+    assert.deepEqual(buyOf(), { note: "Kjell, 10-pack", price: 39, stage: "planned" }, "leaving ordered drops the date");
+    assert.match(upd(JSON.stringify({ needs: { buy: [{ ref: "skruv", stage: "explore", note: "Kjell", price: 49.9 }] } })), /stage: Skruv -> explore/);
+    assert.deepEqual(buyOf(), { note: "Kjell", price: 49.9 });
     assert.match(run("project", "lampa-v2"), /price: 49\.9/);
     assert.ok(fails(JSON.stringify({ needs: { buy: [{ ref: "skruv", price: "billigt" }] } })), "a price must be a number");
     assert.match(upd(JSON.stringify({ needs: { buy: [{ ref: "skruv", price: "", note: "" }] } })), /price: Skruv -> \(none\)/);
@@ -290,6 +322,18 @@ try {
     assert.match(upd(JSON.stringify({ drawings: { add: [{ title: "Schema", file: svg }], map: [{ drawing: 1, label: "Kort", need: "kort" }] } })), /add drawing: Schema\nlink: "Kort" in Schema -> need 1 \(Kort\)/);
     pp = (await (await call("GET", "/api/state")).json()).projects.find((x) => x.file === "lampa-v2.yaml");
     assert.deepEqual(pp.drawings[0].parts, [{ label: "Kort", need: 1 }]);
+    // The needs editor says where each need was before; links follow their need and go with a removed one.
+    const putNeeds = async (needs, needFrom) => {
+      const cur = (await (await call("GET", "/api/state")).json()).projects.find((x) => x.file === "lampa-v2.yaml");
+      const res = await call("PUT", "/api/projects/lampa-v2.yaml", { project: { name: cur.name, notes: cur.notes, needs, needFrom }, expect: cur.version });
+      assert.equal(res.status, 200);
+      return (await res.json()).state.projects.find((x) => x.file === "lampa-v2.yaml").drawings[0].parts;
+    };
+    const ns = pp.needs;
+    assert.deepEqual(await putNeeds([{ name: "Ny", qty: 1, match: { text: "ny" } }, ...ns], [null, ...ns.map((_, i) => i)]), [{ label: "Kort", need: 2 }], "a need put in before moves the link");
+    assert.deepEqual(await putNeeds(ns, ns.map((_, i) => i + 1)), [{ label: "Kort", need: 1 }], "removing the new one moves it back");
+    assert.deepEqual(await putNeeds([...ns, ns[0]].slice(1), [...ns.map((_, i) => i), 0].slice(1)), [{ label: "Kort", need: ns.length }], "moved to the end");
+    await putNeeds(ns, [...ns.map((_, i) => i + 1).slice(0, -1), 0]);
     r = await call("GET", "/api/projects/lampa-v2.yaml/drawings/0");
     assert.equal(r.status, 200); assert.equal(r.headers.get("content-type"), "text/plain; charset=utf-8", "served as text; the page sanitizes it");
     assert.match(await r.text(), /<text x="10" y="18">Kort<\/text>/);

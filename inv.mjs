@@ -14,8 +14,8 @@
 //   html                            regenerate overview.html, a read-only snapshot of the app
 //   install-skill                   install the Claude Code skill to ~/.claude/skills/inventory
 //   cad                             CAD component links: linked, unlinked electronics/hardware, broken
-//   project [<project>] [--json]    list projects, or one project's status, to-dos, links and needs at a glance
-//   project-update <project> <json|-> [--dry-run]   tick/add/edit to-dos, add links, set status (see README)
+//   project [<project>] [--json]    list projects, or one project's status, to-dos and needs at a glance
+//   project-update <project> <json|-> [--dry-run]   tick/add/edit to-dos, set status, needs (see README)
 //   install-hook [--remove]         Claude Code hook that reminds the agent to run /sync-project after progress
 //   prints-import <project> [<report>]   read the PRINT LIST of a CAD build report into the project (keeps counts printed)
 
@@ -53,7 +53,7 @@ function check(projectPath, asJson) {
   console.log("|---|---|---|---|---|---|");
   for (const r of rows) {
     const from = r.from.map((f) => `${f.id}${f.verified ? "" : " ⚠"}${f.location ? ` (${f.location})` : ""}`).join(", ");
-    const notes = [r.purpose && `for: ${r.purpose}`, r.optional && "optional", r.note, r.unverified && "⚠ not verified",
+    const notes = [r.purpose && `for: ${r.purpose}`, r.optional && "optional", r.unsure && "unsure if needed", r.note, r.unverified && "⚠ not verified",
       ...r.from.filter((f) => f.in_use).map((f) => `in use in ${f.in_use} (must be taken out)`),
       ...r.alternatives.slice(0, 3).map((a) => `alt (${a.why}): ${a.name} ${a.qty} ${a.unit}${a.diff?.length ? ` [${a.diff.map((d) => `${d.key} ${d.have ?? "–"}`).join(", ")}]` : ""}`), r.alternatives.length > 3 && `+${r.alternatives.length - 3} more`].filter(Boolean).join("; ");
     console.log(`| ${icon[r.status]} | ${r.need} | ${r.qty} ${r.unit} | ${r.got} | ${from || "–"} | ${notes} |`);
@@ -65,11 +65,16 @@ function check(projectPath, asJson) {
     console.log("\n## Shopping list\n");
     for (const r of buy) {
       const note = r.buy?.note;
-      console.log(`- [ ] ${r.need}: ${r.qty - r.got} ${r.unit}${r.optional ? " (optional)" : ""}${r.buy?.price !== undefined ? ` – ${r.buy.price}` : ""}`);
+      console.log(`- [ ] ${r.need}: ${r.qty - r.got} ${r.unit}${r.optional ? " (optional)" : r.unsure ? " (unsure if needed)" : ""}${r.buy?.price !== undefined ? ` – ${r.buy.price}` : ""}${r.buy?.stage === "planned" ? " [planned]" : r.buy?.stage === "ordered" ? ` [ordered ${r.buy.ordered ?? ""}]`.replace(" ]", "]") : ""}`);
       if (note)console.log(String(note).split(/\r?\n/).map((l) => `  ${l}`).join("\n"));
     }
     const priced = buy.filter((r) => r.buy?.price !== undefined);
     if (priced.length) console.log(`\nTotal: ${Math.round(priced.reduce((a, r) => a + r.buy.price, 0) * 100) / 100}${priced.length < buy.length ? ` (${priced.length} of ${buy.length} rows have a price)` : ""}`);
+    // Where the rows to buy are on their way in: still to explore, planned (picked, not ordered), ordered.
+    const stageOf = (r) => r.buy?.stage ?? "explore";
+    const part = (st, label) => { const l = buy.filter((r) => stageOf(r) === st), sum = Math.round(l.reduce((a, r) => a + (r.buy?.price ?? 0), 0) * 100) / 100;
+      return `${l.length} ${label}${l.some((r) => r.buy?.price !== undefined) ? ` (${sum})` : ""}`; };
+    console.log(`\nStages: ${part("explore", "to explore")}, ${part("planned", "planned")}, ${part("ordered", "ordered")}`);
   }
   const unv = rows.filter((r) => r.unverified);
   if (unv.length) console.log(`\n⚠ ${unv.length} row(s) rely on unverified items – check the drawer before trusting them.`);
@@ -155,7 +160,7 @@ function projectShow(q, asJson) {
     return console.log(JSON.stringify({ file: p.file, name: p.name, status: p.status ?? null, folder: p.folder ?? null, notes: p.notes ?? null, version: p.version,
       todos: p.todos.map((t, i) => ({ n: i + 1, text: t.text, done: !!t.done })), links: p.links.map((l, i) => ({ n: i + 1, ...l })),
       images: p.images.length, needs: { ok: count("OK"), short: count("SHORT"), missing: count("MISSING"),
-        open: p.rows.filter((r) => r.status !== "OK").map((r) => ({ need: r.need, qty: r.qty, have: r.got, unit: r.unit, optional: r.optional })),
+        open: p.rows.filter((r) => r.status !== "OK").map((r) => ({ need: r.need, qty: r.qty, have: r.got, unit: r.unit, optional: r.optional, unsure: r.unsure, stage: r.buy?.stage ?? "explore", ordered: r.buy?.ordered ?? null })),
         list: p.rows.map((r, i) => ({ n: i + 1, need: r.need, status: r.status, qty: r.qty, have: r.got, unit: r.unit, purpose: r.purpose ?? null })) } }, null, 2));
   }
   console.log(`# ${p.name}  (${p.file})${p.status ? `  [${p.status}]` : ""}`);
@@ -165,15 +170,15 @@ function projectShow(q, asJson) {
   console.log(`\n## To do (${done}/${p.todos.length} done)`);
   p.todos.forEach((t, i) => console.log(`${String(i + 1).padStart(3)}. [${t.done ? "x" : " "}] ${t.text}`));
   if (!p.todos.length) console.log("(none)");
-  console.log(`\n## Links`);
-  p.links.forEach((l, i) => console.log(`${String(i + 1).padStart(3)}. ${l.title ? `${l.title} – ` : ""}${l.url}`));
-  if (!p.links.length) console.log("(none)");
+  // Old project links (projects take no new ones; links go in shopping notes and item sources).
+  if (p.links.length) { console.log(`\n## Old links (remove with links.remove)`); p.links.forEach((l, i) => console.log(`${String(i + 1).padStart(3)}. ${l.title ? `${l.title} – ` : ""}${l.url}`)); }
   console.log(`\n## Needs: ${count("OK")} in stock, ${count("SHORT")} short, ${count("MISSING")} missing (details: check ${p.file.replace(/\.ya?ml$/, "")})`);
   const mark = { OK: "ok ", SHORT: "½  ", MISSING: "-  " };
   p.rows.forEach((r, i) => {
     console.log(`${String(i + 1).padStart(3)}. ${mark[r.status]}${r.need}${r.purpose ? `  – ${r.purpose}` : "  (purpose not given)"}`);
     // The shopping note, so an agent sees what it would replace with project-update needs.buy.
     if (r.buy?.price !== undefined) console.log(`       price: ${r.buy.price}`);
+    if (r.buy?.stage) console.log(`       stage: ${r.buy.stage}${r.buy.ordered ? ` (${r.buy.ordered})` : ""}`);
     if (r.buy?.note) console.log(r.buy.note.split(/\r?\n/).map((l, j) => `       ${j ? "     " : "buy: "}${l}`).join("\n"));
   });
   if (p.prints.length) {
@@ -189,7 +194,7 @@ function projectShow(q, asJson) {
 }
 
 async function projectUpdate(q, src, dryRun) {
-  if (!q || !src) { console.error('usage: project-update <project> <json|-> [--dry-run]\n  e.g. project-update vending \'{"todos":{"done":[3],"add":["Order springs"]},"links":{"add":[{"title":"Datasheet","url":"https://…"}]}}\''); process.exit(2); }
+  if (!q || !src) { console.error('usage: project-update <project> <json|-> [--dry-run]\n  e.g. project-update vending \'{"todos":{"done":[3],"add":["Order springs"]}}\''); process.exit(2); }
   const file = projectFileOrExit(q);
   let text = src;
   if (src === "-") { text = ""; for await (const c of process.stdin) text += c; }

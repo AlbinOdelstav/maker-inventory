@@ -26,7 +26,7 @@ this session worked on (folder name, project name, files touched). If two fit or
 Then read its current state:
 
 ```sh
-node {{TOOL_DIR}}/inv.mjs project <project> --json   # status, folder, numbered to-dos, links, needs
+node {{TOOL_DIR}}/inv.mjs project <project> --json   # status, folder, numbered to-dos, needs
 node {{TOOL_DIR}}/inv.mjs check <project> --json     # which needs are in stock, short, missing
 ```
 
@@ -70,7 +70,7 @@ Go through the whole conversation, not only the last messages. Collect:
 | The user bought or received parts | stock: `adjust <id> +n` for an existing row; a new row (specific variant, see the inventory skill) for a new part |
 | Ordered but not arrived | a to-do ("Vänta på leverans: …"), not stock |
 | Parts used up, broken, or built into this project | `adjust <id> -n`, or set `in_use` in the app/YAML |
-| Web pages that mattered: datasheets, shop pages, guides, the CAD repo | `links.add` with a short title; only http(s) links you saw in the session |
+| Web pages that mattered | with the thing they are about, only http(s) links you saw in the session: a shop page for a part still to buy in that need's `needs.buy` note; where a part in stock came from (shop, product page, kit) in the item's `source` (re-read the inventory YAML, edit the row, `validate`). Projects take no links of their own |
 | The phase changed (idea → planning → building → done, or paused) | `status` |
 | The parts list changed (new design, new BOM) | update `needs` (see below); every new need gets a `purpose` |
 | What a part is for became clear or changed (wiring, design, a decision: "the IRLZ44N switch one coil motor each") | `needs.purpose`: one or two plain sentences on exactly what it does in this build, where it sits and why this variant. Fill in needs that have none (marked "purpose not given" by `project`) when the session or the project's BOM/README says it |
@@ -116,10 +116,10 @@ Ask once: apply all, or which numbers to skip. Nothing is written before the use
   ```sh
   node {{TOOL_DIR}}/inv.mjs project-update <project> - <<'EOF'
   {"todos": {"done": [8], "add": ["Skriv ut v13 testceller A + B"], "edit": [{"ref": 9, "text": "…"}], "remove": []},
-   "links": {"add": [{"title": "Datasheet IRLZ44N", "url": "https://…"}]},
    "needs": {"purpose": [{"ref": 7, "text": "Slår av och på en spiralmotor var (12 st), styrs från Megans pinnar; logiknivå så 5 V räcker."}],
-             "buy": [{"ref": "akryl", "note": "Clas Ohlson 34-1360\nhttps://…\nfinns även på Kjell", "price": 129}],
-             "note": [{"ref": "spiral", "text": "Från Jula-kompostgallret; räkna hur många som räcker"}]},
+             "buy": [{"ref": "akryl", "note": "Clas Ohlson 34-1360\nhttps://…\nfinns även på Kjell", "price": 129, "stage": "ordered"}],
+             "note": [{"ref": "spiral", "text": "Från Jula-kompostgallret; räkna hur många som räcker"}],
+             "needed": [{"ref": "fläkt", "value": "unsure"}]},
    "status": "building", "notes_append": "2026-11-27: knappar Omron D2F valda"}
   EOF
   ```
@@ -130,14 +130,23 @@ Ask once: apply all, or which numbers to skip. Nothing is written before the use
   shopping list, so keep what is still true from the old note (`project` shows it) and add to it;
   use it when the session found the right product page. `price` is what buying the row would cost,
   a plain number in the user's currency ("" clears it); the shopping list adds the prices up, so set
-  it only for a real price the session found, never a guess. `note` replaces a need's own note.
+  it only for a real price the session found, never a guess. `stage` moves the row on its way in:
+  `planned` only when the user settled on the exact product (not just "looked at it"), `ordered`
+  only when the user says it is ordered (dated today; add `"ordered": "YYYY-MM-DD"` for another day),
+  `explore` back to the shopping list. When an ordered part arrives, raise the stock (below) and set
+  `stage: "explore"` once the need is covered, so it does not show as ordered again later. `note` replaces a need's own note.
+  `needed` says if a part is needed: `yes`, `unsure` (the session left it undecided; check before
+  buying) or `optional` (nice to have). Set it only from what the session decided or left open.
 
   Add `--dry-run` first if the change list is long. It refuses if the file changed meanwhile:
   then read it again and redo the step.
 - Stock: `node {{TOOL_DIR}}/inv.mjs adjust <id> +n` (or `-n`). New parts: re-read the inventory
   YAML file, add the row as the inventory skill describes, then `node {{TOOL_DIR}}/inv.mjs validate`.
 - Needs: re-read the project file and edit only `needs` (the planning fields are kept when the
-  needs change), or follow the bom skill's step 5. Then `validate`.
+  needs change), or follow the bom skill's step 5. Then `validate`. Add new needs at the end of the
+  list: `drawings[].parts[].need` points at needs by number, so a need put in the middle (or removed)
+  by hand makes every drawing link after it point at the wrong part. If you must, renumber those links
+  in the same edit (moving rows in the web app renumbers them for you).
 - Finish with `node {{TOOL_DIR}}/inv.mjs project <project>` and `check <project>`, and report in
   two or three lines what changed and how the needs moved (e.g. 12/38 → 15/38 in stock).
 
