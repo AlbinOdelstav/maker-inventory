@@ -1471,7 +1471,7 @@ async function saveDrawer() {
     S = normalize(r.state);
     toast(d.mode === "new" ? t("t.added", { n: r.item.name }) : t("t.saved"));
     saving = false; closeDrawer(true); renderShell();
-    if (d.after) await afterRestock(d.after);
+    if (d.after) await afterRestock(d.after, r.item?.id);
   } catch (e) {
     saving = false;
     if (e.status === 409) { toast(t("t.conflict"), true); await loadState(true); drawer && (drawer.error = t("t.conflict")); }
@@ -1681,7 +1681,8 @@ async function confirmBuild() {
 // Received (or bought) this way, the row's purchase stage is cleared once the need is covered.
 function restock(p, ri, queue = []) {
   const r = p.rows[ri], need = p.needs?.[ri] || {}, missing = Math.max(0, r.qty - r.got);
-  const have = r.from[0] && S.items.find((i) => i.id === r.from[0].id);
+  // No match, but the item the form would create is already there (same name): raise that one instead of a clash.
+  const have = (r.from[0] && S.items.find((i) => i.id === r.from[0].id)) || S.items.find((i) => i.id === (need.id || slug(need.name)));
   const after = { project: p.file, need: ri, name: r.need, queue };
   // Where it came from: the row's shopping note (shop, links) goes into the item's source, after what is already there.
   const note = String(r.buy?.note ?? "").trim(), withSource = (src) => { const s = String(src ?? "").trim(); return !note || s.includes(note) ? s : [s, note].filter(Boolean).join("\n"); };
@@ -1692,9 +1693,18 @@ function restock(p, ri, queue = []) {
   if (need.id) pre.id = need.id;
   openDrawer("new", null, pre); drawer.after = after;
 }
-async function afterRestock(a) {
-  const p = S.projects.find((x) => x.file === a.project), r = p?.rows[a.need];
-  if (!r || r.need !== a.name || !r.buy?.stage) return;
+async function afterRestock(a, itemId) {
+  let p = S.projects.find((x) => x.file === a.project), r = p?.rows[a.need];
+  if (!r || r.need !== a.name) return;
+  // The saved item does not fit the need's description (e.g. match text "perfboard", item "Hålkort ..."): point the
+  // need at that item, or the row stays unmatched and the next Received tries to create the same item again.
+  if (itemId && !p.needs[a.need]?.id && !r.from.some((f) => f.id === itemId)) {
+    const { match: _m, ...rest } = p.needs[a.need];
+    if (!await savePlan(p, { needs: p.needs.map((n, j) => (j === a.need ? { ...rest, id: itemId } : n)) })) return;
+    p = S.projects.find((x) => x.file === a.project); r = p?.rows[a.need];
+    if (!r) return;
+  }
+  if (!r.buy?.stage) return;
   if (r.status === "OK") { await setStage(p, [a.need], "explore", true); toast(t("buy.received", { n: r.need })); }
   else toast(t("buy.partly", { n: r.need, m: fmtNum(r.qty - r.got) }));
   nextReceive(a.project, a.queue);
