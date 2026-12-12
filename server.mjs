@@ -9,7 +9,7 @@ import { createHash } from "node:crypto";
 import { DATA, ROOT, PROJ_DIR, SKILL_PATH, loadInventoryWithVersions, loadProjects, saveItem, deleteItem, saveProject, deleteProject,
   copyExampleProject, adjustStock, validateAll, installSkill, skillStatus, ConflictError, InputError,
   addProjectImage, deleteProjectImage, mediaFile, IMAGE_MAX_BYTES, loadCadLibrary, cadLibraryVersion, cadWarnings,
-  hookStatus, installHook, uninstallHook, CLAUDE_SETTINGS, drawingFile, importPrints,
+  hookStatus, installHook, uninstallHook, CLAUDE_SETTINGS, drawingFile, guideFile, importPrints,
   deleteNeed, moveRow, listTrash, trashVersion, restoreTrash, purgeTrash } from "./lib.mjs";
 
 const IMAGE_MIME = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", gif: "image/gif" };
@@ -109,6 +109,17 @@ export function startServer({ port = 4310, open = true, host = "127.0.0.1", quie
         const text = readFileSync(path, "utf8");
         if (text.length > 5e6) return send(res, 413, { error: "drawing is larger than 5 MB" });
         return send(res, 200, text, "text/plain; charset=utf-8");
+      }
+      // A project's guide page. It runs in a sandbox with its own opaque origin: its scripts work, but it
+      // cannot read the app, call the API or load anything from the network.
+      const gm = url.pathname.match(/^\/guides\/([^/]+)\/(\d+)$/);
+      if (gm && req.method === "GET") {
+        const path = guideFile(decodeURIComponent(gm[1]), Number(gm[2]));
+        const buf = readFileSync(path);
+        if (buf.length > 5e6) return send(res, 413, { error: "guide is larger than 5 MB" });
+        res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff",
+          "content-security-policy": "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:" });
+        return res.end(buf);
       }
       const pi = url.pathname.match(/^\/api\/projects\/([^/]+)\/prints\/import$/);
       if (pi && req.method === "POST") {

@@ -130,7 +130,8 @@ Ask once: apply all, or which numbers to skip. Nothing is written before the use
   shopping list, so keep what is still true from the old note (`project` shows it) and add to it;
   use it when the session found the right product page. `price` is what buying the row would cost,
   a plain number in the user's currency ("" clears it); the shopping list adds the prices up, so set
-  it only for a real price the session found, never a guess. `stage` moves the row on its way in:
+  it only for a real price the session found, never a guess. `qty` is how many the user bought or
+  ordered when that differs from what is missing ("ordered 2", a pack); "" clears it. `stage` moves the row on its way in:
   `planned` only when the user settled on the exact product (not just "looked at it"), `ordered`
   only when the user says it is ordered (dated today; add `"ordered": "YYYY-MM-DD"` for another day),
   `explore` back to the shopping list. When an ordered part arrives, raise the stock (below) and set

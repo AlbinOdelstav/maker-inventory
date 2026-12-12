@@ -14,7 +14,7 @@ those files, and answer **"do I have everything for this idea, and what do I nee
   - **Projects:** create and edit projects and list what each one needs. The app shows what you
     have and what to buy, and **mark a project as built**, which either subtracts the parts or marks
     them as in use. Each project opens on an **overview** (parts at home and on the way, purchases,
-    prints, next to-dos, latest picture); the tabs Needs, Purchases, Prints, Drawings and
+    prints, next to-dos, latest picture); the tabs Needs, Purchases, Prints, Drawings, Guides and
     Planning each have the full view. The address names the tab (`#/projects/<file>/buy/ordered`).
   - **Purchases:** what is left to buy goes through three stages, each with its own list and total:
     **Shopping list** (still to look into) → ✓ **Planned** (found, not ordered, can still change)
@@ -23,7 +23,9 @@ those files, and answer **"do I have everything for this idea, and what do I nee
     links, goes into the item's **source**) and shows as at home under Needs. **Received all**
     (click twice) adds every ordered row that already points at a stock item, then opens the
     prefilled new-item form for each of the others in turn (close a form to stop). Ordered
-    rows show as "on the way" in Needs, in the progress bars and on the dashboard.
+    rows show as "on the way" in Needs, in the progress bars and on the dashboard. Give rows a
+    **group** (e.g. "Batch 1": what you buy in one order) and each list is split by group, with a
+    count and sum per group; rows without one come last.
   - **Planning:** each project has a status (idea, planning, building, done, paused), a to-do
     list and pictures. Links live with the thing they are about: a shop link in a need's shopping
     note, and where a part came from in the item's **source** (shop, product link, kit), so you can
@@ -123,7 +125,7 @@ node inv.mjs prints-import <project> [<build_report.txt>]   # print list from a 
 { "todos": { "done": [3, "print the base"], "undo": [], "add": ["Order springs"], "remove": [],
              "edit": [{ "ref": 4, "text": "Solder the LEDs" }] },
   "needs": { "purpose": [{ "ref": 2, "text": "Lights the shade; 12 V strip, cut to 30 cm" }],
-             "buy": [{ "ref": 2, "note": "Local shop\nhttps://…\ncheaper as a 10-pack", "price": 8, "stage": "planned" }],
+             "buy": [{ "ref": 2, "note": "Local shop\nhttps://…\ncheaper as a 10-pack", "group": "Batch 1", "price": 8, "stage": "planned" }],
              "note": [{ "ref": 3, "text": "Reuse the screws from v1" }],
              "needed": [{ "ref": 4, "value": "unsure" }] },
   "status": "building", "notes_append": "2026-11-27: chose white LEDs" }
@@ -131,7 +133,8 @@ node inv.mjs prints-import <project> [<build_report.txt>]   # print list from a 
 
 Needs are referred to by their number in `project`'s Needs list, or a unique part of the name.
 `buy` replaces the need's shopping note ("" clears it) and sets `price`, what buying the row costs
-(a number, "" clears it; left out, it is kept). `stage` moves the row: `explore` (shopping list),
+(a number, "" clears it; left out, it is kept). `group` is the label the purchases list groups the row under ("" clears it). `qty` is how many are bought when that is not just
+what is missing (a 2-pack, a spare); Received adds that many ("" clears it). `stage` moves the row: `explore` (shopping list),
 `planned` or `ordered` (dated today, or give `ordered: "YYYY-MM-DD"`); left out, it is kept. The
 older `ready: true` / `false` still means planned / explore. `note` replaces the need's own note. `needed`
 says whether the part is needed: `yes`, `unsure` (not decided yet, check before buying) or `optional`.
@@ -239,7 +242,7 @@ needs:
     match: { material: PETG, color: green }
     qty: 180
     unit: g
-    buy: { note: "Local shop, https://example.com/petg", price: 20, stage: ordered, ordered: 2026-12-04 }   # shopping note (shop, links, anything), what it costs, stage: planned | ordered (+ the day ordered); no stage = still on the shopping list
+    buy: { note: "Local shop, https://example.com/petg", group: Batch 1, qty: 2, price: 20, stage: ordered, ordered: 2026-12-04 }   # shopping note (shop, links, anything), a group the purchases list groups rows by, how many are bought if not just what is missing, what it costs, stage: planned | ordered (+ the day ordered); no stage = still on the shopping list
 ```
 
 Planning fields are optional:
@@ -258,6 +261,8 @@ drawings:                 # SVGs read from where they are, labels linked to need
     parts:
       - { label: Arduino Nano, need: 1 }        # need number, or a unique part of its name
       - { label: IRLZ44N, need: pump driver }
+guides:                   # HTML pages that explain the project, shown in the app's Guides tab
+  - { title: How the circuit works, file: C:/Users/you/Cad/plant-watering/electronics/guide.html }
 print_report: C:/Users/you/Cad/plant-watering/v3/build_report.txt
 prints:                   # printed parts: how many are needed and printed
   - { part: Enclosure, qty: 1, done: 1, size: 120 x 80 x 40, g: 95 }
@@ -275,6 +280,13 @@ need and what it is for, click to jump to it. A need's row has "Show in drawing"
 in the app makes every label clickable to link it, or a drawing generator can tag elements with
 `data-part="<label>"`. The SVG is shown inline after removing scripts, event handlers and outside
 links.
+
+**Guides.** An HTML page that explains the project (how the circuit works, how to put it together),
+often interactive, as a file the project points at. It is read from that file every time. The server
+serves it with a `sandbox allow-scripts` content security policy: its own scripts and inline styles run,
+but it gets an opaque origin, so it cannot read the app or call the API, and it cannot load anything
+from the network. Keep a guide self-contained (inline CSS, JS and images as data: URLs). Add or remove
+guides in the Guides tab, or with `project-update` (`{"guides": {"add": [{"title": "...", "file": "..."}], "remove": [1]}}`).
 
 **Printed parts.** `prints-import` (or the app's "Read print list") reads the `PRINT LIST` of a CAD
 build report (`PART QTY SIZE EACH TOTAL` rows). Reading it again updates quantities and grams and

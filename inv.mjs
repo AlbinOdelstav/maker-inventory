@@ -65,7 +65,7 @@ function check(projectPath, asJson) {
     console.log("\n## Shopping list\n");
     for (const r of buy) {
       const note = r.buy?.note;
-      console.log(`- [ ] ${r.need}: ${r.qty - r.got} ${r.unit}${r.optional ? " (optional)" : r.unsure ? " (unsure if needed)" : ""}${r.buy?.price !== undefined ? ` – ${r.buy.price}` : ""}${r.buy?.stage === "planned" ? " [planned]" : r.buy?.stage === "ordered" ? ` [ordered ${r.buy.ordered ?? ""}]`.replace(" ]", "]") : ""}`);
+      console.log(`- [ ] ${r.need}: ${r.buy?.qty ?? r.qty - r.got} ${r.unit}${r.optional ? " (optional)" : r.unsure ? " (unsure if needed)" : ""}${r.buy?.price !== undefined ? ` – ${r.buy.price}` : ""}${r.buy?.stage === "planned" ? " [planned]" : r.buy?.stage === "ordered" ? ` [ordered ${r.buy.ordered ?? ""}]`.replace(" ]", "]") : ""}`);
       if (note)console.log(String(note).split(/\r?\n/).map((l) => `  ${l}`).join("\n"));
     }
     const priced = buy.filter((r) => r.buy?.price !== undefined);
@@ -177,6 +177,7 @@ function projectShow(q, asJson) {
   p.rows.forEach((r, i) => {
     console.log(`${String(i + 1).padStart(3)}. ${mark[r.status]}${r.need}${r.purpose ? `  – ${r.purpose}` : "  (purpose not given)"}`);
     // The shopping note, so an agent sees what it would replace with project-update needs.buy.
+    if (r.buy?.group) console.log(`       group: ${r.buy.group}`);
     if (r.buy?.price !== undefined) console.log(`       price: ${r.buy.price}`);
     if (r.buy?.stage) console.log(`       stage: ${r.buy.stage}${r.buy.ordered ? ` (${r.buy.ordered})` : ""}`);
     if (r.buy?.note) console.log(r.buy.note.split(/\r?\n/).map((l, j) => `       ${j ? "     " : "buy: "}${l}`).join("\n"));
@@ -189,6 +190,10 @@ function projectShow(q, asJson) {
   if (p.drawings.length) {
     console.log(`\n## Drawings`);
     p.drawings.forEach((d, i) => console.log(`${String(i + 1).padStart(3)}. ${d.title}  ${d.file}\n${(d.parts ?? []).map((x) => `       "${x.label}" -> need ${x.need}`).join("\n") || "       (no parts linked)"}`));
+  }
+  if (p.guides.length) {
+    console.log(`\n## Guides`);
+    p.guides.forEach((g, i) => console.log(`${String(i + 1).padStart(3)}. ${g.title}  ${g.file}`));
   }
   if (p.images.length) console.log(`\n${p.images.length} picture(s)`);
 }

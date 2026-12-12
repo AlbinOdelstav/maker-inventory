@@ -46,7 +46,7 @@ export function loadProjects(inv) {
     proj.needs = (proj.needs ?? []).map(withFoldedBuy);
     return { file: f, name: proj.name ?? f, notes: proj.notes, needs: proj.needs, version: hash(text),
       status: proj.status, todos: proj.todos ?? [], links: proj.links ?? [], images: proj.images ?? [],
-      drawings: proj.drawings ?? [], prints: proj.prints ?? [], print_report: proj.print_report ?? null, folder: proj.folder ?? null,
+      drawings: proj.drawings ?? [], guides: proj.guides ?? [], prints: proj.prints ?? [], print_report: proj.print_report ?? null, folder: proj.folder ?? null,
       example: f.startsWith("_"), rows: computeCheck(inv, proj) };
   }).sort((a, b) => a.example - b.example);
 }
@@ -60,7 +60,9 @@ export function loadProjects(inv) {
 // buy.stage is where the row is on its way in: none = still to explore (shopping list), "planned" = looked
 // into and picked, not ordered yet (can still change), "ordered" = ordered and waiting for it (buy.ordered is
 // the day, YYYY-MM-DD). Older files say ready: true for planned. When it arrives it is added to stock and the
-// stage is cleared.
+// stage is cleared. buy.qty is how many are bought when that is not just what is missing (a 2-pack, a spare):
+// Received adds that many. Left out, it is what is missing. buy.group is a free label the purchases list groups
+// rows by (e.g. "Omgång 1": what is bought together); rows without one come last.
 export const BUY_STAGES = ["planned", "ordered"];
 const dayStr = (v) => (v instanceof Date && !isNaN(v) ? v.toISOString().slice(0, 10) : /^\d{4}-\d{2}-\d{2}$/.test(String(v ?? "").trim()) ? String(v).trim() : undefined);
 export const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
@@ -75,8 +77,17 @@ export function foldBuy(buy) {
   const st = String(buy.stage ?? "").trim().toLowerCase();
   const stage = BUY_STAGES.includes(st) ? st : buy.ready === true || buy.ready === "true" ? "planned" : undefined;
   const ordered = stage === "ordered" ? dayStr(buy.ordered) : undefined;
-  const out = { ...(all ? { note: all } : {}), ...(price !== undefined ? { price } : {}), ...(stage ? { stage } : {}), ...(ordered ? { ordered } : {}) };
+  let qty; try { qty = parseBuyQty(buy.qty); } catch { qty = undefined; }
+  const group = s(buy.group);
+  const out = { ...(all ? { note: all } : {}), ...(group ? { group } : {}), ...(qty !== undefined ? { qty } : {}), ...(price !== undefined ? { price } : {}), ...(stage ? { stage } : {}), ...(ordered ? { ordered } : {}) };
   return Object.keys(out).length ? out : undefined;
+}
+// How many are bought: a number > 0 ("2", "2,5"). Empty or null -> undefined; anything else is an error.
+export function parseBuyQty(v) {
+  if (v === undefined || v === null || String(v).trim() === "") return undefined;
+  const n = typeof v === "number" ? v : Number(String(v).trim().replace(",", "."));
+  if (!Number.isFinite(n) || n <= 0) throw new InputError(`buy qty must be a number > 0, not "${v}"`);
+  return Math.round(n * 1000) / 1000;
 }
 // A price from the app or an agent: 49, "49,90", "49.90 kr", "1 299 kr". Empty or null -> undefined.
 // Anything else that is not a non-negative number is an error, so a typo never turns into 0.
@@ -560,7 +571,7 @@ function cleanNeed(raw) {
     if (Object.keys(c).length) n.match = orderKeys(c, MATCH_ORDER);
   }
   if (n.unit) n.unit = canon(VOCAB.units, n.unit) ?? n.unit;
-  if (raw.buy && typeof raw.buy === "object") parsePrice(raw.buy.price); // a typed price that is not a number is an error
+  if (raw.buy && typeof raw.buy === "object") { parsePrice(raw.buy.price); parseBuyQty(raw.buy.qty); } // typed but not a number is an error
   const buy = foldBuy(raw.buy);
   if (buy) n.buy = buy;
   return orderKeys(n, NEED_ORDER);
@@ -579,7 +590,7 @@ export function projectErrors(p) {
 
 // ---------- project planning: status, to-dos, links, pictures ----------
 export const PROJECT_STATUSES = ["idea", "planning", "building", "done", "paused"];
-const PLAN_FIELDS = ["status", "folder", "todos", "links", "images", "drawings", "prints", "print_report"];
+const PLAN_FIELDS = ["status", "folder", "todos", "links", "images", "drawings", "guides", "prints", "print_report"];
 const IMAGE_TYPES = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "image/gif": "gif" };
 export const IMAGE_MAX_BYTES = 8 * 1024 * 1024;
 // Pictures live in projects/media/<folder>/<file>; the project YAML stores that path relative to projects/.
@@ -613,6 +624,12 @@ function cleanPlan(raw) {
     const parts = [].concat(d.parts ?? []).filter((p) => str(p?.label) && str(p?.need))
       .map((p) => ({ label: str(p.label), need: /^\d+$/.test(str(p.need)) ? Number(p.need) : str(p.need) }));
     return { title: str(d.title) || basename(str(d.file)).replace(/\.svg$/i, ""), file: str(d.file), ...(parts.length ? { parts } : {}) };
+  });
+  // Guides: HTML pages that explain the project (how the circuit works, how to assemble it), kept where
+  // they are made. The app shows them in a sandboxed frame.
+  if (raw.guides !== undefined) out.guides = list(raw.guides, "file").map((g) => {
+    if (!/\.html?$/i.test(str(g.file))) throw new InputError(`guides must be .html files: ${str(g.file)}`);
+    return { title: str(g.title) || basename(str(g.file)).replace(/\.html?$/i, ""), file: str(g.file) };
   });
   // Printed parts: how many are needed and how many are printed.
   if (raw.prints !== undefined) out.prints = list(raw.prints, "part").map((p) => {
@@ -669,6 +686,15 @@ export function importPrints({ file, report, expect }) {
   return { file, parts: prints.length, changes };
 }
 
+// The HTML file of a project guide, only if the project lists it.
+export function guideFile(file, index) {
+  const proj = readProject(file);
+  const g = (proj.guides ?? [])[Number(index)];
+  if (!g || !/\.html?$/i.test(String(g.file ?? ""))) throw new InputError("no such guide");
+  if (!existsSync(g.file)) throw new ConflictError(`guide file not found: ${g.file}`);
+  return g.file;
+}
+
 // The SVG file of a project drawing, only if the project lists it.
 export function drawingFile(file, index) {
   const proj = readProject(file);
@@ -688,17 +714,17 @@ function readProject(file, expect) {
 
 function writeProjectFile(file, project) {
   const clean = { ...project };
-  for (const k of ["todos", "links", "images", "drawings", "prints"]) if (Array.isArray(clean[k]) && !clean[k].length) delete clean[k];
+  for (const k of ["todos", "links", "images", "drawings", "guides", "prints"]) if (Array.isArray(clean[k]) && !clean[k].length) delete clean[k];
   if (!clean.status) delete clean.status;
   if (!clean.print_report) delete clean.print_report;
   if (!clean.folder) delete clean.folder;
-  const doc = new YAML.Document(orderKeys(clean, ["name", "status", "folder", "notes", "todos", "links", "images", "drawings", "print_report", "prints", "needs"]));
+  const doc = new YAML.Document(orderKeys(clean, ["name", "status", "folder", "notes", "todos", "links", "images", "drawings", "guides", "print_report", "prints", "needs"]));
   YAML.visit(doc, { Pair(_, pair) {
     const k = pair.key?.value;
     // buy stays on one line unless a multi-line note needs block style to read well.
     const multiline = k === "buy" && pair.value?.items?.some((i) => String(i.value?.value ?? "").includes("\n"));
     if (["match", "buy", "tags", "specs"].includes(k) && pair.value && !multiline) pair.value.flow = true;
-    if (["todos", "links", "images", "prints", "parts"].includes(k) && pair.value?.items) for (const m of pair.value.items) m.flow = true;
+    if (["todos", "links", "images", "guides", "prints", "parts"].includes(k) && pair.value?.items) for (const m of pair.value.items) m.flow = true;
   } });
   const out = projPath(file);
   writeFileSync(`${out}.tmp`, `${PROJECT_HEADER}\n\n${doc.toString({ lineWidth: 0 })}`);
@@ -829,9 +855,10 @@ export function findProjectFile(query) {
 
 // Apply a small change list to a project's planning (used by agents after a work session):
 //   { status, notes_append, todos: { done, undo, remove, add, edit: [{ ref, text }] }, links: { remove } (old links only),
-//     needs: { purpose: [{ ref, text }], buy: [{ ref, note, price, stage, ordered }], note, needed: [{ ref, value: yes|unsure|optional }] }, folder,
+//     needs: { purpose: [{ ref, text }], buy: [{ ref, note, group, qty, price, stage, ordered }], note, needed: [{ ref, value: yes|unsure|optional }] }, folder,
 //     prints: { printed: [{ ref, n }], set: [{ ref, done }] },
-//     drawings: { add: [{ title, file }], remove: [ref], map: [{ drawing, label, need }], unmap: [{ drawing, label }] } }
+//     drawings: { add: [{ title, file }], remove: [ref], map: [{ drawing, label, need }], unmap: [{ drawing, label }] },
+//     guides: { add: [{ title, file }], remove: [ref] } }
 // A ref is a 1-based number, the exact text, or a part of the text that matches only one entry.
 // Returns what changed; with dryRun nothing is written.
 export function updateProjectPlan({ file, patch, expect, dryRun = false }) {
@@ -889,9 +916,11 @@ export function updateProjectPlan({ file, patch, expect, dryRun = false }) {
   // Shopping note of a need: needs.buy [{ ref, note }] replaces it ("" clears it). where / est_price / link
   // are still accepted and added to the top of the note, unless the note already says them.
   // price sets what buying the row costs (a number; "" or null clears it). Left out, it is kept.
+  // qty sets how many are bought when it is not just what is missing ("" or null clears it). Left out, it is kept.
   // stage: "explore" (shopping list), "planned" or "ordered"; ordered: the day it was ordered (default today).
   // The older ready: true / false means planned / explore. Left out, the stage is kept.
-  for (const { ref, note, price, ready, stage, ordered, ...old } of p.needs?.buy ?? []) {
+  // group sets the label the purchases list groups the row under (e.g. "Omgång 1"); "" or null clears it. Left out, it is kept.
+  for (const { ref, note, price, qty, ready, stage, ordered, group, ...old } of p.needs?.buy ?? []) {
     const i = find(needs.map((n) => ({ name: n.name ?? n.id ?? "" })), ref, "name", "need");
     if (old.link && !/^https?:\/\/\S+$/i.test(String(old.link).trim())) throw new InputError(`buy link must start with http:// or https://: ${old.link}`);
     const was = foldBuy(needs[i].buy) ?? {}, name = needs[i].name ?? needs[i].id;
@@ -900,6 +929,10 @@ export function updateProjectPlan({ file, patch, expect, dryRun = false }) {
     if (after !== before) changes.push(`buy: ${name} -> ${after ? `note: ${after.split(/\r?\n/)[0]}${after.includes("\n") ? " …" : ""}` : "note removed"}`);
     const pr = price !== undefined ? parsePrice(price) : was.price;
     if (pr !== was.price) changes.push(`price: ${name} -> ${pr ?? "(none)"}`);
+    const gr = group !== undefined ? String(group ?? "").trim() || undefined : was.group;
+    if (gr !== was.group) changes.push(`group: ${name} -> ${gr ?? "(none)"}`);
+    const bq = qty !== undefined ? parseBuyQty(qty) : was.qty;
+    if (bq !== was.qty) changes.push(`buy qty: ${name} -> ${bq ?? "(what is missing)"}`);
     if (ready !== undefined && typeof ready !== "boolean") throw new InputError(`buy ready must be true or false, not "${ready}"`);
     let st = stage === undefined || stage === null ? stage : String(stage).trim().toLowerCase();
     if (st !== undefined && st !== null && !["explore", "", ...BUY_STAGES].includes(st)) throw new InputError(`buy stage must be explore, planned or ordered, not "${stage}"`);
@@ -909,7 +942,7 @@ export function updateProjectPlan({ file, patch, expect, dryRun = false }) {
     const od = sg !== "ordered" ? undefined : ordered !== undefined ? dayStr(ordered) : was.stage === "ordered" && was.ordered ? was.ordered : today();
     if (sg !== was.stage) changes.push(`stage: ${name} -> ${sg ?? "explore"}${od ? ` (${od})` : ""}`);
     else if (od !== was.ordered && sg === "ordered") changes.push(`ordered: ${name} -> ${od}`);
-    const b = { ...(after ? { note: after } : {}), ...(pr !== undefined ? { price: pr } : {}), ...(sg ? { stage: sg } : {}), ...(od ? { ordered: od } : {}) };
+    const b = { ...(after ? { note: after } : {}), ...(gr ? { group: gr } : {}), ...(bq !== undefined ? { qty: bq } : {}), ...(pr !== undefined ? { price: pr } : {}), ...(sg ? { stage: sg } : {}), ...(od ? { ordered: od } : {}) };
     if (Object.keys(b).length) needs[i].buy = b; else delete needs[i].buy;
   }
   // Is it needed: needs.needed [{ ref, value: "yes" | "unsure" | "optional" }].
@@ -973,10 +1006,20 @@ export function updateProjectPlan({ file, patch, expect, dryRun = false }) {
     if (drawings[i].parts.length !== before) changes.push(`unlink: "${label}" in ${drawings[i].title}`);
   }
 
-  const real = changes.filter((c) => !/^(already listed|link already there|drawing already there)/.test(c));
+  // Guides: { guides: { add: [{ title, file }], remove: [ref] } }
+  let guides = (proj.guides ?? []).map((g) => ({ ...g }));
+  const gw = p.guides ?? {};
+  for (const ref of gw.remove ?? []) { const i = find(guides.map((g) => ({ title: `${g.title} ${g.file}` })), ref, "title", "guide"); changes.push(`remove guide: ${guides[i].title}`); guides = guides.filter((_, j) => j !== i); }
+  for (const g of gw.add ?? []) {
+    const f = String(g.file ?? "").trim();
+    if (guides.some((x) => norm(x.file) === norm(f))) { changes.push(`guide already there: ${f}`); continue; }
+    guides.push({ title: String(g.title ?? "").trim(), file: f }); changes.push(`add guide: ${g.title || f}`);
+  }
+
+  const real = changes.filter((c) => !/^(already listed|link already there|drawing already there|guide already there)/.test(c));
   if (!dryRun && real.length) {
     // saveProject validates everything (status, http links) and refuses if the file changed meanwhile.
-    const project = { name: proj.name, notes, needs, status: status ?? "", folder: folder ?? "", todos: keptTodos, links: keptLinks, prints, drawings };
+    const project = { name: proj.name, notes, needs, status: status ?? "", folder: folder ?? "", todos: keptTodos, links: keptLinks, prints, drawings, guides };
     saveProject({ originalFile: file, project, expect: expect ?? hash(readFileSync(projPath(file), "utf8")) });
   }
   return { file, changes, written: !dryRun && real.length > 0 };

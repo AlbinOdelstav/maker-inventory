@@ -257,6 +257,21 @@ try {
     assert.deepEqual(buyOf(), { note: "Kjell", price: 49.9 });
     assert.match(run("project", "lampa-v2"), /price: 49\.9/);
     assert.ok(fails(JSON.stringify({ needs: { buy: [{ ref: "skruv", price: "billigt" }] } })), "a price must be a number");
+    // Group: a free label the purchases list groups rows by; kept beside the rest, "" clears it.
+    assert.match(upd(JSON.stringify({ needs: { buy: [{ ref: "skruv", group: " Omgång 1 " }] } })), /group: Skruv -> Omgång 1/);
+    assert.deepEqual(buyOf(), { note: "Kjell", group: "Omgång 1", price: 49.9 });
+    upd(JSON.stringify({ needs: { buy: [{ ref: "skruv", price: 45 }] } }));
+    assert.equal(buyOf().group, "Omgång 1", "a price change keeps the group");
+    assert.match(run("project", "lampa-v2"), /group: Omgång 1/);
+    assert.match(upd(JSON.stringify({ needs: { buy: [{ ref: "skruv", group: "", price: 49.9 }] } })), /group: Skruv -> \(none\)/);
+    assert.deepEqual(buyOf(), { note: "Kjell", price: 49.9 });
+    // Bought count: how many are bought when it is not just what is missing (Skruv misses 4).
+    assert.match(upd(JSON.stringify({ needs: { buy: [{ ref: "skruv", qty: "10" }] } })), /buy qty: Skruv -> 10/);
+    assert.deepEqual(buyOf(), { note: "Kjell", qty: 10, price: 49.9 }, "qty is kept beside note and price");
+    assert.match(run("check", "lampa-v2"), /Skruv: 10 pcs/, "the shopping list shows the bought count");
+    assert.ok(fails(JSON.stringify({ needs: { buy: [{ ref: "skruv", qty: 0 }] } })), "a bought count is above 0");
+    assert.match(upd(JSON.stringify({ needs: { buy: [{ ref: "skruv", qty: "" }] } })), /buy qty: Skruv -> \(what is missing\)/);
+    assert.equal(buyOf().qty, undefined);
     assert.match(upd(JSON.stringify({ needs: { buy: [{ ref: "skruv", price: "", note: "" }] } })), /price: Skruv -> \(none\)/);
     assert.equal(JSON.parse(run("check", "lampa-v2", "--json")).rows[2].buy, undefined);
     // Files that still have the old keys are shown as one note, and saved that way.
@@ -341,6 +356,18 @@ try {
     assert.ok(fails(JSON.stringify({ drawings: { add: [{ file: join(dir, "inventory", "tools.yaml") }] } })), "drawings must be .svg");
     upd(JSON.stringify({ drawings: { unmap: [{ drawing: "schema", label: "kort" }], remove: [] } }));
     assert.equal((await (await call("GET", "/api/state")).json()).projects.find((x) => x.file === "lampa-v2.yaml").drawings[0].parts, undefined, "unlinked");
+
+    // Guides: an HTML page the project lists, served only if listed and with a sandbox policy.
+    const guide = join(dir, "guide.html");
+    writeFileSync(guide, "<!doctype html><h1>Kretsen</h1><script>document.title='x'</script>");
+    assert.match(upd(JSON.stringify({ guides: { add: [{ title: "Kretsen", file: guide }] } })), /add guide: Kretsen/);
+    assert.deepEqual((await (await call("GET", "/api/state")).json()).projects.find((x) => x.file === "lampa-v2.yaml").guides, [{ title: "Kretsen", file: guide }]);
+    r = await call("GET", "/guides/lampa-v2.yaml/0");
+    assert.equal(r.status, 200); assert.match(r.headers.get("content-security-policy"), /^sandbox allow-scripts;/, "guides run sandboxed");
+    assert.match(await r.text(), /<h1>Kretsen<\/h1>/);
+    assert.equal((await call("GET", "/guides/lampa-v2.yaml/3")).status, 400, "only listed guides");
+    assert.ok(fails(JSON.stringify({ guides: { add: [{ file: join(dir, "inventory", "tools.yaml") }] } })), "guides must be .html");
+    assert.match(upd(JSON.stringify({ guides: { remove: ["kretsen"] } })), /remove guide: Kretsen/);
 
     r = await call("POST", "/api/projects", { example: true });
     assert.equal((await r.json()).file, "plant-watering.yaml");

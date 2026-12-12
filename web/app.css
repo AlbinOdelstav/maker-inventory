@@ -325,6 +325,8 @@ td.specs { font-size: 12.5px; color: var(--muted); max-width: 260px; }
 .shop-row:has(+ .shop-total) { border-bottom: 0; }
 .shop-total { display: flex; align-items: baseline; gap: 10px; padding: 8px 0 2px; border-top: 2px solid var(--line-2); font-variant-numeric: tabular-nums; }
 .shop-total .grow { flex: 1; }
+.shop-group { display: flex; align-items: baseline; gap: 10px; padding: 12px 0 4px; border-bottom: 1px solid var(--line-2); font-weight: 600; font-size: 13px; font-variant-numeric: tabular-nums; }
+.shop-group .grow { flex: 1; } .shop-group .muted { font-weight: 400; font-size: 12.5px; }
 .shop-total .muted { font-size: 12.5px; }
 .set-input { font: inherit; font-size: 13px; padding: 5px 10px; width: 120px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); }
 .set-input:focus { outline: 2px solid var(--focus); border-color: var(--accent); }
@@ -483,6 +485,7 @@ kbd { font: 12px ui-monospace, Consolas, monospace; border: 1px solid var(--line
 .draw-tip { position: absolute; z-index: 5; max-width: 270px; padding: 8px 10px; border-radius: 8px; background: var(--ink); color: var(--bg); font-size: 12.5px; line-height: 1.4; pointer-events: none; box-shadow: var(--shadow-lg); }
 .draw-tip b { display: block; } .draw-tip .st { font-weight: 600; } .draw-tip p { margin: 4px 0 0; opacity: .85; } .draw-tip small { display: block; margin-top: 4px; opacity: .65; }
 .draw-tip .st-OK { color: #4ade80; } .draw-tip .st-SHORT { color: #fbbf24; } .draw-tip .st-MISSING { color: #f87171; }
+.guide-frame { display: block; width: calc(100% - 32px); margin: 12px 16px 0; height: 78vh; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
 .draw-foot { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 8px 16px 12px; font-size: 12px; }
 .draw-foot code { font: 11.5px ui-monospace, Consolas, monospace; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 70%; }
 .part-menu { position: fixed; z-index: 90; width: 330px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow-lg); padding: 10px; display: flex; flex-direction: column; gap: 8px; }
@@ -544,6 +547,10 @@ figure.drop-after { box-shadow: 4px 0 0 -1px var(--accent); border-radius: 8px; 
 .shop-head .sortable { cursor: pointer; } .shop-head .sortable:hover { color: var(--ink); }
 .shop-line > .rn-col { flex: none; width: 40px; }
 .shop-qty { flex: none; width: 74px; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.shop-qty input { width: 42px; text-align: right; font: inherit; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; padding: 3px 5px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--ink); }
+.shop-row:hover .shop-qty input { border-color: var(--line); }
+.shop-qty input:focus { outline: 2px solid var(--focus); border-color: var(--accent); background: var(--surface); }
+.shop-qty.own input, .shop-qty.own b { color: var(--accent); }
 .shop-price-h { flex: none; width: 112px; text-align: right; padding-right: 22px; box-sizing: border-box; }
 .shop-price { width: 112px; justify-content: flex-end; }
 .shop-row .shop-note, .shop-row .shop-note-edit { margin-left: 50px; }
