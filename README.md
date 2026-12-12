@@ -288,6 +288,16 @@ but it gets an opaque origin, so it cannot read the app or call the API, and it 
 from the network. Keep a guide self-contained (inline CSS, JS and images as data: URLs). Add or remove
 guides in the Guides tab, or with `project-update` (`{"guides": {"add": [{"title": "...", "file": "..."}], "remove": [1]}}`).
 
+**Log.** The project's logbook, the one the cadkit `/log` skill keeps in the project folder:
+`<folder>/logbok/YYYY-MM.md`, one file per month, a `## YYYY-MM-DD weekday` heading per day and one
+line per entry (`- HH:MM **decided** (v15) text *Varför:* … *I stället för:* …`). If the folder has no
+`logbok/`, the nearest one above it is used (up to three levels, never above your home folder). The Log
+tab shows it newest first, grouped by day, with a filter per kind (decided, measured, problem, fixed,
+done, bought, printed, note), a search, and the problems no later "fixed" entry mentions. Add an entry
+in the tab: it is written in the same format (an earlier day is sorted in and marked *(i efterhand)*),
+so `/log` and the app share one logbook. Nothing of it is stored in `projects/`; the app reloads when
+a month file changes.
+
 **Printed parts.** `prints-import` (or the app's "Read print list") reads the `PRINT LIST` of a CAD
 build report (`PART QTY SIZE EACH TOTAL` rows). Reading it again updates quantities and grams and
 keeps the counts already printed. Count prints with + and − in the app, or with

@@ -10,7 +10,8 @@ import { DATA, ROOT, PROJ_DIR, SKILL_PATH, loadInventoryWithVersions, loadProjec
   copyExampleProject, adjustStock, validateAll, installSkill, skillStatus, ConflictError, InputError,
   addProjectImage, deleteProjectImage, mediaFile, IMAGE_MAX_BYTES, loadCadLibrary, cadLibraryVersion, cadWarnings,
   hookStatus, installHook, uninstallHook, CLAUDE_SETTINGS, drawingFile, guideFile, importPrints,
-  deleteNeed, moveRow, listTrash, trashVersion, restoreTrash, purgeTrash } from "./lib.mjs";
+  deleteNeed, moveRow, listTrash, trashVersion, restoreTrash, purgeTrash, addLogEntry, logVersion } from "./lib.mjs";
+import YAML from "yaml";
 
 const IMAGE_MIME = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", gif: "image/gif" };
 import { renderApp } from "./html.mjs";
@@ -27,7 +28,12 @@ function state() {
 // Changes to inventory, projects or the CAD library all make the open page reload.
 function versionOf(versions) {
   const h = createHash("sha1").update(JSON.stringify(versions)).update(cadLibraryVersion()).update(trashVersion());
-  if (existsSync(PROJ_DIR)) for (const f of readdirSync(PROJ_DIR).filter((f) => /\.ya?ml$/.test(f)).sort()) h.update(f).update(readFileSync(join(PROJ_DIR, f)));
+  if (existsSync(PROJ_DIR)) for (const f of readdirSync(PROJ_DIR).filter((f) => /\.ya?ml$/.test(f)).sort()) {
+    const text = readFileSync(join(PROJ_DIR, f), "utf8");
+    h.update(f).update(text);
+    // The project's logbook lives in its own folder; an entry written there (by /log) reloads the page too.
+    try { h.update(logVersion(YAML.parse(text)?.folder)); } catch { /* unreadable file: validate reports it */ }
+  }
   return h.digest("hex").slice(0, 12);
 }
 
@@ -120,6 +126,13 @@ export function startServer({ port = 4310, open = true, host = "127.0.0.1", quie
         res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff",
           "content-security-policy": "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:" });
         return res.end(buf);
+      }
+      // Add a logbook entry by hand (the same line cadkit's /log writes, in <folder>/logbok/YYYY-MM.md).
+      const lg = url.pathname.match(/^\/api\/projects\/([^/]+)\/log$/);
+      if (lg && req.method === "POST") {
+        const body = await readJson(req);
+        const r = addLogEntry({ file: decodeURIComponent(lg[1]), kind: body.kind, text: body.text, why: body.why, instead: body.instead, tag: body.tag, day: body.day, time: body.time });
+        return send(res, 201, { ...r, state: state() });
       }
       const pi = url.pathname.match(/^\/api\/projects\/([^/]+)\/prints\/import$/);
       if (pi && req.method === "POST") {

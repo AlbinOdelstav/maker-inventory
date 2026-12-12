@@ -369,6 +369,33 @@ try {
     assert.ok(fails(JSON.stringify({ guides: { add: [{ file: join(dir, "inventory", "tools.yaml") }] } })), "guides must be .html");
     assert.match(upd(JSON.stringify({ guides: { remove: ["kretsen"] } })), /remove guide: Kretsen/);
 
+    // Logbook: read from <folder>/logbok/YYYY-MM.md (what cadkit /log writes), and added to by hand.
+    const lampDir = join(dir, "lampa-cad"), lampLog = join(lampDir, "logbok");
+    mkdirSync(join(lampDir, "v3", "parts"), { recursive: true }); mkdirSync(lampLog);
+    writeFileSync(join(lampLog, "2026-11.md"), "# Logbok lampa-cad: november 2026\n\n## 2026-11-20 fredag\n\n- 10:00 **problem** (v3) Skärmen glappar mot foten\n- 11:30 **decided** (v3) M3-skruv i foten *Varför:* den finns hemma *I stället för:* lim\n\n## 2026-11-22 söndag\n\n- --:-- **measured** Fotens hål 3,4 mm *(i efterhand)*\n");
+    upd(JSON.stringify({ folder: join(lampDir, "v3", "parts") }));
+    let lgp = (await (await call("GET", "/api/state")).json()).projects.find((x) => x.file === "lampa-v2.yaml");
+    assert.equal(lgp.log.dir, lampLog, "logbok/ is found above a folder that points into a version folder");
+    assert.equal(lgp.log.entries.length, 3);
+    assert.deepEqual(lgp.log.entries[1], { day: "2026-11-20", time: "11:30", kind: "decided", tag: "v3", text: "M3-skruv i foten", why: "den finns hemma", instead: "lim", after: false, month: "2026-11" });
+    assert.equal(lgp.log.entries[2].after, true);
+    assert.deepEqual(lgp.log.open, [0], "the problem has no fix yet");
+    const v0 = (await (await call("GET", "/api/version")).json()).version;
+    r = await call("POST", "/api/projects/lampa-v2.yaml/log", { kind: "fixed", text: "Skärmen glappar inte längre: ny fot", why: "testad" });
+    assert.equal(r.status, 201);
+    lgp = (await r.json()).state.projects.find((x) => x.file === "lampa-v2.yaml");
+    assert.equal(lgp.log.entries.length, 4); assert.deepEqual(lgp.log.open, [], "a later fix closes the problem");
+    assert.match(lgp.log.entries[3].tag, /^v3$/, "the tag is the newest vN folder, like cadkit");
+    assert.notEqual((await (await call("GET", "/api/version")).json()).version, v0, "a new log entry reloads the page");
+    r = await call("POST", "/api/projects/lampa-v2.yaml/log", { kind: "note", text: "Glömde skriva", day: "2026-11-20", time: "10:30" });
+    assert.equal(r.status, 201);
+    const nov = readFileSync(join(lampLog, "2026-11.md"), "utf8");
+    assert.match(nov, /- 10:00 \*\*problem\*\* \(v3\) Skärmen glappar mot foten\n- 10:30 \*\*note\*\* Glömde skriva \*\(i efterhand\)\*\n- 11:30 /, "an earlier day is sorted in by time");
+    assert.equal((await call("POST", "/api/projects/lampa-v2.yaml/log", { kind: "guess", text: "x" })).status, 400);
+    assert.equal((await call("POST", "/api/projects/lampa-v2.yaml/log", { text: "x", day: "2999-01-01" })).status, 400);
+    assert.equal((await call("POST", "/api/projects/lampa-v2.yaml/log", { text: "  " })).status, 400);
+    upd(JSON.stringify({ folder: "" }));
+
     r = await call("POST", "/api/projects", { example: true });
     assert.equal((await r.json()).file, "plant-watering.yaml");
     for (const f of ["lampa-v2.yaml", "plant-watering.yaml"]) assert.equal((await call("DELETE", "/api/projects/" + f, {})).status, 200);

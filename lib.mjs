@@ -1,5 +1,5 @@
 // Shared logic for the CLI (inv.mjs) and the web app server (server.mjs).
-import { readFileSync, readdirSync, existsSync, writeFileSync, renameSync, mkdirSync, copyFileSync, unlinkSync, rmdirSync } from "node:fs";
+import { readFileSync, readdirSync, existsSync, writeFileSync, renameSync, mkdirSync, copyFileSync, unlinkSync, rmdirSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, dirname, resolve, basename } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -47,6 +47,7 @@ export function loadProjects(inv) {
     return { file: f, name: proj.name ?? f, notes: proj.notes, needs: proj.needs, version: hash(text),
       status: proj.status, todos: proj.todos ?? [], links: proj.links ?? [], images: proj.images ?? [],
       drawings: proj.drawings ?? [], guides: proj.guides ?? [], prints: proj.prints ?? [], print_report: proj.print_report ?? null, folder: proj.folder ?? null,
+      log: readLog(proj.folder),
       example: f.startsWith("_"), rows: computeCheck(inv, proj) };
   }).sort((a, b) => a.example - b.example);
 }
@@ -1082,6 +1083,162 @@ export function initData() {
     if (!existsSync(dst)) { copyFileSync(join(tdir, f), dst); created.push(dst); }
   }
   return created;
+}
+
+// ---------- project logbook ----------
+// The cadkit /log skill keeps a logbook in the project's own folder: <folder>/logbok/YYYY-MM.md, one file
+// per month, "## YYYY-MM-DD weekday" per day and one line per entry: "- HH:MM **kind** (tag) text", with
+// "*Varför:*", "*I stället för:*" and "*(i efterhand)*" inside the text. The app reads it and can add an entry
+// by hand in the same format (keep it in step with cadkit's logbook.mjs). The logbook stays in the project
+// folder; nothing of it is stored in projects/.
+export const LOG_DIR_NAME = "logbok";
+export const LOG_KINDS = ["note", "done", "measured", "problem", "fixed", "decided", "bought", "printed"];
+const LOG_ENTRY = /^- (\d{2}:\d{2}|--:--) \*\*(\w+)\*\*(?: \(([^)]*)\))? (.*)$/;
+const LOG_MAX = 3000;
+const pad2 = (n) => String(n).padStart(2, "0");
+
+// The logbook folder of a project folder: its own logbok/, else the nearest one above it (the folder may
+// point into a version folder), never above the home folder.
+export function logDirOf(folder) {
+  if (!folder || typeof folder !== "string") return null;
+  const home = resolve(homedir()).toLowerCase();
+  for (let d = resolve(folder), i = 0; i < 4; i++, d = dirname(d)) {
+    const l = join(d, LOG_DIR_NAME);
+    try { if (statSync(l).isDirectory()) return l; } catch { /* not here */ }
+    if (d.toLowerCase() === home || dirname(d) === d) break;
+  }
+  return null;
+}
+const logFiles = (dir) => readdirSync(dir).filter((n) => /^\d{4}-\d{2}\.md$/.test(n)).sort();
+
+// Split an entry's text into its parts: what happened, why, what was rejected, written afterwards.
+function splitLogText(text) {
+  let t = text, after = false, why = "", instead = "";
+  if (/\s*\*\(i efterhand\)\*\s*$/.test(t)) { after = true; t = t.replace(/\s*\*\(i efterhand\)\*\s*$/, ""); }
+  const ins = t.match(/\s*\*I stället för:\*\s*(.*)$/); if (ins) { instead = ins[1].trim(); t = t.slice(0, ins.index); }
+  const w = t.match(/\s*\*Varför:\*\s*(.*)$/); if (w) { why = w[1].trim(); t = t.slice(0, w.index); }
+  return { text: t.trim(), why, instead, after };
+}
+
+// All entries, oldest first, plus the problems that look unsolved (no later "fixed" sharing two words).
+export function readLog(folder) {
+  const dir = logDirOf(folder);
+  if (!dir) return { dir: folder ? join(resolve(folder), LOG_DIR_NAME) : null, exists: false, entries: [], open: [] };
+  const entries = [];
+  for (const f of logFiles(dir)) {
+    let day = "";
+    for (const line of readFileSync(join(dir, f), "utf8").split(/\r?\n/)) {
+      const h = line.match(/^## (\d{4}-\d{2}-\d{2})/);
+      if (h) { day = h[1]; continue; }
+      const e = line.match(LOG_ENTRY);
+      if (e) entries.push({ day, time: e[1], kind: e[2], tag: e[3] || "", ...splitLogText(e[4]), month: f.slice(0, 7) });
+    }
+  }
+  const words = (s) => new Set(s.toLowerCase().match(/[a-zåäö0-9]{4,}/g) || []);
+  const fixes = entries.filter((e) => e.kind === "fixed");
+  const open = entries.map((e, i) => [e, i]).filter(([e]) => e.kind === "problem").filter(([pr]) => {
+    const w = words(pr.text);
+    return !fixes.filter((f) => `${f.day} ${f.time}` >= `${pr.day} ${pr.time}`).some((f) => [...words(f.text)].filter((x) => w.has(x)).length >= 2);
+  }).map(([, i]) => i);
+  const skip = Math.max(0, entries.length - LOG_MAX);
+  return { dir, exists: true, entries: entries.slice(skip), open: open.filter((i) => i >= skip).map((i) => i - skip), total: entries.length };
+}
+
+// Changes when any month file changes, so an open page reloads when an agent logs something.
+export function logVersion(folder) {
+  const dir = logDirOf(folder);
+  if (!dir) return "";
+  return logFiles(dir).map((f) => { const s = statSync(join(dir, f)); return `${f}:${s.size}:${s.mtimeMs}`; }).join("|");
+}
+
+// The tag cadkit writes: the phase in project.yaml, else the newest vN folder.
+function logTag(root) {
+  try {
+    const y = join(root, "project.yaml");
+    if (existsSync(y)) { const m = readFileSync(y, "utf8").match(/^phase:\s*["']?([\w-]+)/m); if (m) return m[1]; }
+    const vs = readdirSync(root, { withFileTypes: true }).filter((e) => e.isDirectory() && /^v\d+$/i.test(e.name)).map((e) => Number(e.name.slice(1)));
+    if (vs.length) return `v${Math.max(...vs)}`;
+  } catch { /* no tag */ }
+  return "";
+}
+
+const LOG_README = (name) => `# Logbok: ${name}
+
+En fil per månad (\`ÅÅÅÅ-MM.md\`), en rubrik per dag, en rad per händelse med klockslag.
+Nyast längst ner. Skrivs av Claude (cadkit \`/log\`, \`logbook.mjs\`) eller i maker-inventory; redigera fritt.
+
+Rad: \`- HH:MM **typ** (version/fas) text\`
+
+| typ | betyder |
+|---|---|
+| decided | beslut: vad som valdes, *varför*, och *i stället för* vad |
+| measured | uppmätt värde, med enhet och förhållanden |
+| problem / fixed | något gick fel / vad som löste det |
+| done | ett steg är klart |
+| printed / bought | utskrivet (del, material, inställning) / köpt (del, butik, pris) |
+| note | allt annat värt att minnas |
+`;
+
+// Add one entry to a project's logbook (creating logbok/ in the project folder if there is none).
+// `day` (YYYY-MM-DD, not in the future) writes it afterwards: sorted into its day, marked "(i efterhand)",
+// time "--:--" unless `time` (HH:MM) is given.
+export function addLogEntry({ file, kind, text, why, instead, tag, day, time, now = new Date() }) {
+  const proj = readProject(file);
+  if (!proj.folder) throw new InputError("the project has no folder: set one under Edit first");
+  if (!existsSync(proj.folder)) throw new InputError(`project folder not found: ${proj.folder}`);
+  const k = str(kind || "note").toLowerCase();
+  if (!LOG_KINDS.includes(k)) throw new InputError(`kind must be one of ${LOG_KINDS.join(", ")}`);
+  const flat = (s) => str(s).replace(/\s*\n+\s*/g, " ");
+  if (!flat(text)) throw new InputError("nothing to log");
+  if (time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(str(time))) throw new InputError("time must be HH:MM");
+  let when = now, late = false;
+  if (day) {
+    const m = str(day).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    when = m && new Date(+m[1], +m[2] - 1, +m[3]);
+    if (!m || when.getMonth() !== +m[2] - 1 || when.getDate() !== +m[3]) throw new InputError("day must be a real YYYY-MM-DD");
+    const todayStr = `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`;
+    if (str(day) > todayStr) throw new InputError("the day is in the future");
+    late = str(day) !== todayStr;
+  }
+  const dir = logDirOf(proj.folder) ?? join(resolve(proj.folder), LOG_DIR_NAME);
+  const root = dirname(dir);
+  mkdirSync(dir, { recursive: true });
+  if (!existsSync(join(dir, "README.md"))) writeFileSync(join(dir, "README.md"), LOG_README(basename(root)));
+  const f = join(dir, `${when.getFullYear()}-${pad2(when.getMonth() + 1)}.md`);
+  const dayStrOf = `${when.getFullYear()}-${pad2(when.getMonth() + 1)}-${pad2(when.getDate())}`;
+  const weekday = when.toLocaleDateString("sv-SE", { weekday: "long" });
+  const hhmm = time ? str(time) : late ? "--:--" : `${pad2(now.getHours())}:${pad2(now.getMinutes())}`;
+  let body = flat(text);
+  if (flat(why)) body += ` *Varför:* ${flat(why)}`;
+  if (flat(instead)) body += ` *I stället för:* ${flat(instead)}`;
+  if (late) body += " *(i efterhand)*";
+  const tg = tag === undefined || tag === null ? (late ? "" : logTag(root)) : flat(tag).replace(/[()]/g, "");
+  const line = `- ${hhmm} **${k}**${tg ? ` (${tg})` : ""} ${body}`;
+  let txt = existsSync(f) ? readFileSync(f, "utf8").replace(/\r\n/g, "\n")
+    : `# Logbok ${basename(root)}: ${when.toLocaleDateString("sv-SE", { month: "long", year: "numeric" })}\n`;
+  if (!late && !time) {
+    if (!new RegExp(`^## ${dayStrOf}\\b`, "m").test(txt)) txt = txt.replace(/\n*$/, "\n") + `\n## ${dayStrOf} ${weekday}\n\n`;
+    txt = txt.replace(/\n*$/, "\n") + line + "\n";
+  } else {
+    // Sorted in: after the day's entries with an earlier or equal time ("--:--" sorts first).
+    const L = txt.replace(/\n*$/, "").split("\n");
+    const heads = L.map((l, i) => [i, (l.match(/^## (\d{4}-\d{2}-\d{2})/) || [])[1]]).filter(([, d]) => d);
+    const own = heads.find(([, d]) => d === dayStrOf);
+    if (own) {
+      const next = heads.find(([i]) => i > own[0]);
+      let at = own[0] + 1;
+      for (let i = own[0] + 1; i < (next ? next[0] : L.length); i++) { const m = L[i].match(LOG_ENTRY); if (m && m[1] <= hhmm) at = i + 1; }
+      if (at === own[0] + 1 && L[at] === "") at++;
+      L.splice(at, 0, line);
+    } else {
+      const later = heads.find(([, d]) => d > dayStrOf);
+      if (later) L.splice(later[0], 0, `## ${dayStrOf} ${weekday}`, "", line, "");
+      else L.push("", `## ${dayStrOf} ${weekday}`, "", line);
+    }
+    txt = L.join("\n").replace(/\n{3,}/g, "\n\n");
+  }
+  writeFileSync(f, txt.replace(/\n*$/, "\n"));
+  return { path: f, line };
 }
 
 // Claude Code skills shipped with the tool: the template in skill/ -> ~/.claude/skills/<name>/SKILL.md,

@@ -652,3 +652,42 @@ a.stage-btn:hover { border-color: var(--line-2); background: var(--hover); }
 
 /* an item's source: its links, clickable under the field */
 .src-links { font-size: 12.5px; line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; margin-top: 2px; }
+
+/* ---- project log (logbok/ from the cadkit /log skill) */
+.lg-add { padding: 10px 16px 12px; border-bottom: 1px solid var(--line); }
+.lg-addrow { display: flex; gap: 6px; }
+.lg-add input, .lg-add select { font: inherit; font-size: 13px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); min-width: 0; }
+.lg-addrow input { flex: 1; }
+.lg-add input:focus, .lg-add select:focus { outline: 2px solid var(--focus); border-color: var(--accent); }
+.lg-add details { margin-top: 6px; font-size: 12.5px; }
+.lg-add summary { cursor: pointer; color: var(--muted); }
+.lg-more { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; align-items: center; }
+.lg-more label { display: flex; gap: 6px; align-items: center; color: var(--ink-2); }
+.lg-more small { grid-column: 1 / -1; }
+.lg-filter { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 10px 16px; border-bottom: 1px solid var(--line); }
+.lg-filter .grow { flex: 1; }
+.lg-q { font: inherit; font-size: 13px; padding: 5px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); width: 200px; max-width: 100%; }
+.lg-openbox { margin: 10px 16px 0; padding: 8px 12px; border-radius: 8px; background: var(--bad-soft); font-size: 13px; }
+.lg-openbox summary { cursor: pointer; color: var(--bad); font-weight: 600; }
+.lg-openbox ul { margin: 6px 0 0; padding-left: 18px; }
+.lg-count { font-size: 12px; padding: 8px 16px 0; }
+.lg-list { padding-bottom: 8px; }
+.lg-day h3 { font-size: 12.5px; font-weight: 600; color: var(--muted); margin: 0; padding: 12px 16px 4px; position: sticky; top: 0; background: var(--surface); }
+.lg-day h3::first-letter { text-transform: uppercase; }
+.lg-day ul { list-style: none; margin: 0; padding: 0 8px; }
+.lg-e { display: grid; grid-template-columns: 44px 84px 1fr; gap: 8px; align-items: baseline; padding: 6px 8px; border-radius: 6px; font-size: 13.5px; line-height: 1.45; }
+.lg-e:hover { background: var(--hover); }
+.lg-e.lg-isopen { box-shadow: inset 3px 0 0 var(--bad); }
+.lg-time { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 12.5px; }
+.lg-kind { justify-self: start; }
+.lg-kind:not([class*="b-"]) { background: var(--surface-2); color: var(--ink-2); }
+.lg-tag { font-size: 11px; color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
+.lg-after { font-size: 12px; font-style: italic; }
+.lg-sub { font-size: 12.5px; color: var(--ink-2); margin-top: 2px; }
+.lg-sub b { font-weight: 600; color: var(--muted); }
+.lg-mini { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; font-size: 13px; }
+.lg-mini li { display: flex; gap: 8px; align-items: baseline; min-width: 0; }
+.lg-mini .muted { flex: none; font-size: 12px; }
+.lg-mini .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lg-openlink { margin-bottom: 8px; text-decoration: none; }
+@media (max-width: 640px) { .lg-e { grid-template-columns: 40px 1fr; } .lg-e .lg-body { grid-column: 1 / -1; } .lg-more { grid-template-columns: 1fr; } }
