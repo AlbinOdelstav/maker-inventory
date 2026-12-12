@@ -584,7 +584,8 @@ button.nl-yes:hover, .nl-btn.badge:hover { border-color: var(--line); filter: br
 .proj-notes { font-size: 12.5px; margin-top: 2px; white-space: pre-line; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; cursor: pointer; max-width: 900px; }
 .proj-notes.open { display: block; }
 .proj-notes:hover { color: var(--ink-2); }
-.ptabs { display: flex; gap: 2px; padding: 0 10px; border-top: 1px solid var(--line); overflow-x: auto; scrollbar-width: thin; }
+.ptabs { display: flex; gap: 2px; padding: 0 10px; border-top: 1px solid var(--line); overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+.ptabs::-webkit-scrollbar { display: none; }
 .ptab { display: inline-flex; align-items: center; gap: 6px; padding: 10px 12px 9px; color: var(--muted); text-decoration: none; font-size: 13px; font-weight: 550;
   border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; }
 .ptab:hover { color: var(--ink); }
