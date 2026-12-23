@@ -18,7 +18,9 @@ those files, and answer **"do I have everything for this idea, and what do I nee
     Planning each have the full view. The address names the tab (`#/projects/<file>/buy/ordered`).
   - **Purchases:** what is left to buy goes through three stages, each with its own list and total:
     **Shopping list** (still to look into) → ✓ **Planned** (found, not ordered, can still change)
-    → **Ordered** (dated; mark one row, a selection or all planned rows at once). Press **Received**
+    → **Ordered** (dated; mark one row, a selection or all planned rows at once). Bought it in a
+    shop? Press **Bought** on the planned row (or for a selection or all, click twice): it goes
+    straight to stock, just like Received, without passing Ordered. Press **Received**
     on an ordered row when it arrives: it is added to stock (the shopping note, with its shop and
     links, goes into the item's **source**) and shows as at home under Needs. **Received all**
     (click twice) adds every ordered row that already points at a stock item, then opens the
