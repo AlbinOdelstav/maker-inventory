@@ -19,6 +19,9 @@ Answer in the user's language.
    Prefer `match:` on category/tags/specs over exact `id:` so substitutes are found.
    Give every need a `purpose`: one or two sentences on exactly what the part does in this build
    (which function, where it sits, why this variant). It shows when the user expands the row.
+   Give it `sources` for what you looked up: product page, datasheet, where dimensions come from and
+   any 3D model (`{ kind: product|datasheet|dims|cad|other, title, url, file, note, read }`). Only
+   links you opened or saw; say in `note` when a value is estimated or measured by the user.
 3. Run `node {{TOOL_DIR}}/inv.mjs check <kebab-name>`, then `node {{TOOL_DIR}}/inv.mjs html`.
 4. Answer briefly:
    - what they already have (and which rows rest on `verified: false` or `in_use` items),

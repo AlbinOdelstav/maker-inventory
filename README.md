@@ -237,6 +237,8 @@ needs:
     purpose: Reads the soil sensor and switches the pump relay   # shown when the row is expanded
     match: { category: mcu, tags: [5v] }   # any matching item
     qty: 1
+    sources:                               # where the facts come from
+      - { kind: datasheet, title: Board datasheet, url: "https://example.com/board.pdf", read: 2026-12-23 }
   - id: sg90-servo                          # exactly this item
     qty: 2
     optional: true                          # nice to have; or unsure: true = not decided if it is needed
@@ -307,6 +309,20 @@ keeps the counts already printed. Count prints with + and − in the app, or wit
 
 `purpose` says what a part does in this build. In the app, click a need's row to see it together
 with what counts as a match, the stock that covers it and where to buy it.
+
+`sources` says where the facts about a part come from, so a dimension or a 3D shape can be traced
+and checked: a list of `{ kind, title, url, file, note, read }`.
+
+- `kind`: `product` (shop page), `datasheet`, `dims` (dimensions), `cad` (3D model) or `other`.
+- `url` is a web page (http or https), `file` a file in the project folder. A 3D model usually has
+  both: where it was downloaded and where the copy is.
+- `note` says what was taken from it and how sure it is (measured, estimated, changed).
+- `read` is the day it was read, `YYYY-MM-DD`.
+
+They are listed when the need's row is opened, and edited under **Edit** or with `project-update`:
+`{"needs": {"sources": [{"ref": 2, "add": [{"kind": "datasheet", "title": "IRLZ44N", "url": "https://…"}]}]}}`.
+`add` replaces a source with the same kind and link, `remove` takes numbers or a part of the title
+or link, and `set` replaces the whole list.
 
 `match` keys: `category`, `material`, `color`, `finish`, `brand` and `file` must be equal.
 With `tags`, the item must have all of them. `text` is a substring of the name or id. With

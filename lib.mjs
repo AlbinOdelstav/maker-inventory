@@ -199,7 +199,7 @@ export function computeCheck(inv, proj) {
     const alternatives = status !== "OK" && need.match ? findAlternatives(inv, need.match, cands) : [];
     rows.push({ need: describe(need), qty, unit, got, status, from, alternatives,
       unverified: from.some((f) => !f.verified), optional: !!need.optional, unsure: !need.optional && !!need.unsure, buy: foldBuy(need.buy), note: need.note,
-      purpose: need.purpose, match: need.match, id: need.id });
+      purpose: need.purpose, sources: cleanSources(need.sources), match: need.match, id: need.id });
   }
   return rows;
 }
@@ -543,7 +543,7 @@ export function purgeTrash(id) {
 
 // ---------- projects ----------
 const PROJECT_HEADER = "# Project: needs and planning. Edited in the maker-inventory app or by hand; format: README.md \"Project file\".";
-const NEED_ORDER = ["name", "purpose", "id", "match", "qty", "unit", "optional", "unsure", "note", "buy"];
+const NEED_ORDER = ["name", "purpose", "id", "match", "qty", "unit", "optional", "unsure", "note", "sources", "buy"];
 const MATCH_ORDER = ["file", "category", "material", "color", "finish", "brand", "tags", "specs", "text"];
 const orderKeys = (o, order) => { const r = {}; for (const k of order) if (k in o) r[k] = o[k]; for (const k of Object.keys(o)) if (!(k in r)) r[k] = o[k]; return r; };
 const projPath = (file) => {
@@ -551,6 +551,31 @@ const projPath = (file) => {
   return join(PROJ_DIR, file);
 };
 export const projectFileName = (name) => `${(norm(name).normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "project").slice(0, 60)}.yaml`;
+
+// Where the facts about a need come from: sources [{ kind, title, url, file, note, read }].
+// kind: product (shop page), datasheet, dims (measurements), cad (3D model) or other. url is a web page;
+// file is a path, relative to the project folder unless it is absolute. note says what was taken from it
+// or how far to trust it; read is the day it was read (YYYY-MM-DD). A plain string is a link or a title.
+export const SOURCE_KINDS = ["product", "datasheet", "dims", "cad", "other"];
+export function cleanSources(raw) {
+  const s = (v) => String(v ?? "").trim();
+  return (Array.isArray(raw) ? raw : raw ? [raw] : []).map((x) => {
+    const o = typeof x === "string" ? (httpUrl(x) ? { url: x } : { title: x }) : x && typeof x === "object" ? x : {};
+    const kind = s(o.kind).toLowerCase(), r = {};
+    for (const k of ["title", "url", "file", "note"]) if (s(o[k])) r[k] = s(o[k]);
+    const read = dayStr(o.read) ?? s(o.read);
+    if (read) r.read = read;
+    return Object.keys(r).length ? { kind: kind || "other", ...r } : null;
+  }).filter(Boolean);
+}
+function sourceErrors(list) {
+  return cleanSources(list).flatMap((x, i) => {
+    const w = `source ${i + 1}${x.title ? ` (${x.title})` : ""}`;
+    return [!SOURCE_KINDS.includes(x.kind) && `${w}: kind must be ${SOURCE_KINDS.join(", ")}, not "${x.kind}"`,
+      x.url && !httpUrl(x.url) && `${w}: the link must start with http:// or https://`,
+      x.read && !dayStr(x.read) && `${w}: read must be a date (YYYY-MM-DD)`].filter(Boolean);
+  });
+}
 
 // Clean a need from the UI: drop empties, canonical vocab values in `match`, numbers as numbers.
 function cleanNeed(raw) {
@@ -573,6 +598,8 @@ function cleanNeed(raw) {
   }
   if (n.unit) n.unit = canon(VOCAB.units, n.unit) ?? n.unit;
   if (raw.buy && typeof raw.buy === "object") { parsePrice(raw.buy.price); parseBuyQty(raw.buy.qty); } // typed but not a number is an error
+  const sources = cleanSources(raw.sources);
+  if (sources.length) n.sources = sources;
   const buy = foldBuy(raw.buy);
   if (buy) n.buy = buy;
   return orderKeys(n, NEED_ORDER);
@@ -585,6 +612,7 @@ export function projectErrors(p) {
     const where = `need ${i + 1}${n.name ? ` (${n.name})` : ""}`;
     if (!n.id && !n.match) errs.push(`${where}: pick an item or describe what matches`);
     if (n.qty !== undefined && (isNaN(n.qty) || n.qty <= 0)) errs.push(`${where}: qty must be a number > 0`);
+    for (const e of sourceErrors(n.sources)) errs.push(`${where}: ${e}`);
   });
   return errs;
 }
@@ -856,7 +884,7 @@ export function findProjectFile(query) {
 
 // Apply a small change list to a project's planning (used by agents after a work session):
 //   { status, notes_append, todos: { done, undo, remove, add, edit: [{ ref, text }] }, links: { remove } (old links only),
-//     needs: { purpose: [{ ref, text }], buy: [{ ref, note, group, qty, price, stage, ordered }], note, needed: [{ ref, value: yes|unsure|optional }] }, folder,
+//     needs: { purpose: [{ ref, text }], buy: [{ ref, note, group, qty, price, stage, ordered }], sources: [{ ref, add, remove, set }], note, needed: [{ ref, value: yes|unsure|optional }] }, folder,
 //     prints: { printed: [{ ref, n }], set: [{ ref, done }] },
 //     drawings: { add: [{ title, file }], remove: [ref], map: [{ drawing, label, need }], unmap: [{ drawing, label }] },
 //     guides: { add: [{ title, file }], remove: [ref] } }
@@ -956,6 +984,25 @@ export function updateProjectPlan({ file, patch, expect, dryRun = false }) {
       changes.push(`needed: ${needs[i].name ?? needs[i].id} -> ${v}`);
       delete needs[i].optional; delete needs[i].unsure;
       if (v !== "yes") needs[i][v] = true;
+    }
+  }
+  // Where the facts come from: needs.sources [{ ref, add: [source], remove: [n or part of title/link], set: [source] }].
+  // set replaces the whole list. A source with the same kind and link/file as one already there replaces it.
+  for (const { ref, add, remove, set } of p.needs?.sources ?? []) {
+    const i = find(needs.map((n) => ({ name: n.name ?? n.id ?? "" })), ref, "name", "need");
+    const name = needs[i].name ?? needs[i].id, was = cleanSources(needs[i].sources);
+    let list = set !== undefined ? cleanSources(set) : was;
+    const drop = new Set((remove ?? []).map((x) => find(list.map((y) => ({ title: [y.title, y.url, y.file].filter(Boolean).join(" ") })), x, "title", "source")));
+    list = list.filter((_, j) => !drop.has(j));
+    for (const x of cleanSources(add)) {
+      const at = list.findIndex((y) => y.kind === x.kind && norm(y.url ?? y.file ?? y.title) === norm(x.url ?? x.file ?? x.title));
+      if (at >= 0) list[at] = x; else list.push(x);
+    }
+    const bad = sourceErrors(list);
+    if (bad.length) throw new InputError(`${name}: ${bad.join("; ")}`);
+    if (JSON.stringify(list) !== JSON.stringify(was)) {
+      changes.push(`sources: ${name} -> ${list.length ? list.map((x) => `${x.kind}: ${x.title ?? x.url ?? x.file ?? x.note}`).join(", ") : "(none)"}`);
+      if (list.length) needs[i].sources = list; else delete needs[i].sources;
     }
   }
   // A need's note: needs.note [{ ref, text }] replaces it ("" clears it).

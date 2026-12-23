@@ -161,7 +161,7 @@ function projectShow(q, asJson) {
       todos: p.todos.map((t, i) => ({ n: i + 1, text: t.text, done: !!t.done })), links: p.links.map((l, i) => ({ n: i + 1, ...l })),
       images: p.images.length, needs: { ok: count("OK"), short: count("SHORT"), missing: count("MISSING"),
         open: p.rows.filter((r) => r.status !== "OK").map((r) => ({ need: r.need, qty: r.qty, have: r.got, unit: r.unit, optional: r.optional, unsure: r.unsure, stage: r.buy?.stage ?? "explore", ordered: r.buy?.ordered ?? null })),
-        list: p.rows.map((r, i) => ({ n: i + 1, need: r.need, status: r.status, qty: r.qty, have: r.got, unit: r.unit, purpose: r.purpose ?? null })) } }, null, 2));
+        list: p.rows.map((r, i) => ({ n: i + 1, need: r.need, status: r.status, qty: r.qty, have: r.got, unit: r.unit, purpose: r.purpose ?? null, sources: r.sources })) } }, null, 2));
   }
   console.log(`# ${p.name}  (${p.file})${p.status ? `  [${p.status}]` : ""}`);
   if (p.folder) console.log(`Folder: ${p.folder}`);
@@ -176,6 +176,7 @@ function projectShow(q, asJson) {
   const mark = { OK: "ok ", SHORT: "½  ", MISSING: "-  " };
   p.rows.forEach((r, i) => {
     console.log(`${String(i + 1).padStart(3)}. ${mark[r.status]}${r.need}${r.purpose ? `  – ${r.purpose}` : "  (purpose not given)"}`);
+    for (const x of r.sources) console.log(`       source (${x.kind}): ${[x.title, x.url, x.file, x.note, x.read && `read ${x.read}`].filter(Boolean).join(" · ")}`);
     // The shopping note, so an agent sees what it would replace with project-update needs.buy.
     if (r.buy?.group) console.log(`       group: ${r.buy.group}`);
     if (r.buy?.price !== undefined) console.log(`       price: ${r.buy.price}`);

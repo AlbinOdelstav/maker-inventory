@@ -119,6 +119,7 @@ Ask once: apply all, or which numbers to skip. Nothing is written before the use
    "needs": {"purpose": [{"ref": 7, "text": "Slår av och på en spiralmotor var (12 st), styrs från Megans pinnar; logiknivå så 5 V räcker."}],
              "buy": [{"ref": "akryl", "note": "Clas Ohlson 34-1360\nhttps://…\nfinns även på Kjell", "price": 129, "stage": "ordered"}],
              "note": [{"ref": "spiral", "text": "Från Jula-kompostgallret; räkna hur många som räcker"}],
+             "sources": [{"ref": 14, "add": [{"kind": "datasheet", "title": "IRLZ44N", "url": "https://…", "read": "2026-12-23"}, {"kind": "cad", "title": "TO-220 STEP", "url": "https://…", "file": "3d-builds/library/to220.step", "note": "benen böjda i modellen"}]}],
              "needed": [{"ref": "fläkt", "value": "unsure"}]},
    "status": "building", "notes_append": "2026-11-27: knappar Omron D2F valda"}
   EOF

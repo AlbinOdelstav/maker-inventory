@@ -204,6 +204,17 @@ try {
     assert.equal(JSON.parse(run("check", "lampa-v2", "--json")).rows[2].purpose, "Fäster foten");
     assert.match(run("check", "lampa-v2"), /for: Fäster foten/);
     assert.ok(fails(JSON.stringify({ needs: { purpose: [{ ref: 9, text: "x" }] } })), "unknown need number");
+    // Where the facts come from: added, replaced, removed; shown by project; bad links and kinds refused; kept through saves.
+    assert.match(upd(JSON.stringify({ needs: { sources: [{ ref: "skruv", add: [{ kind: "datasheet", title: "DIN 84", url: "https://example.com/din84", read: "2026-12-23" }, { kind: "cad", title: "Skruvmodell", file: "cad/m3.step" }] }] } })), /sources: Skruv -> datasheet: DIN 84, cad: Skruvmodell/);
+    upd(JSON.stringify({ needs: { sources: [{ ref: "skruv", add: [{ kind: "datasheet", title: "DIN 84 (ny)", url: "https://example.com/din84" }] }] } }));
+    const needSrcs = () => JSON.parse(run("project", "lampa", "--json")).needs.list[2].sources;
+    assert.deepEqual(needSrcs(), [{ kind: "datasheet", title: "DIN 84 (ny)", url: "https://example.com/din84" }, { kind: "cad", title: "Skruvmodell", file: "cad/m3.step" }]);
+    assert.match(run("project", "lampa"), /source \(cad\): Skruvmodell · cad\/m3\.step/);
+    assert.ok(fails(JSON.stringify({ needs: { sources: [{ ref: "skruv", add: [{ kind: "cad", url: "javascript:alert(1)" }] }] } })), "only http(s) links");
+    assert.ok(fails(JSON.stringify({ needs: { sources: [{ ref: "skruv", add: [{ kind: "blog", title: "x" }] }] } })), "known kinds only");
+    assert.ok(fails(JSON.stringify({ needs: { sources: [{ ref: "skruv", add: [{ kind: "cad", title: "x", read: "igår" }] }] } })), "read is a date");
+    upd(JSON.stringify({ needs: { sources: [{ ref: "skruv", remove: ["din84"] }] } }));
+    assert.equal(needSrcs().length, 1);
     // Is it needed: yes / unsure / optional, never both flags.
     assert.match(upd(JSON.stringify({ needs: { needed: [{ ref: "skruv", value: "unsure" }] } })), /needed: Skruv -> unsure/);
     let lv = JSON.parse(run("check", "lampa-v2", "--json")).rows[2];
