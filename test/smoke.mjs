@@ -380,6 +380,24 @@ try {
     assert.ok(fails(JSON.stringify({ guides: { add: [{ file: join(dir, "inventory", "tools.yaml") }] } })), "guides must be .html");
     assert.match(upd(JSON.stringify({ guides: { remove: ["kretsen"] } })), /remove guide: Kretsen/);
 
+    // Artifacts: claude.ai links on the project; kept when other fields are saved.
+    const artUrl = "https://claude.ai/artifact/AbC123";
+    assert.match(upd(JSON.stringify({ artifacts: { add: [{ title: "3D", url: artUrl }] } })), /add artifact: 3D/);
+    assert.match(upd(JSON.stringify({ artifacts: { add: [{ title: "3D", url: artUrl }] } })), /artifact already there/);
+    assert.ok(fails(JSON.stringify({ artifacts: { add: [{ url: "https://example.com/x" }] } })), "artifacts must be claude.ai links");
+    upd(JSON.stringify({ todos: { add: ["Artefakttest"] } }));
+    assert.deepEqual((await (await call("GET", "/api/state")).json()).projects.find((x) => x.file === "lampa-v2.yaml").artifacts, [{ title: "3D", url: artUrl }], "kept by other updates");
+    // The hook asks once about a published artifact no project lists, in any folder.
+    const artLog = (id) => { const f = join(dir, `art-${id}.jsonl`); writeFileSync(f, [
+      { type: "assistant", message: { content: [{ type: "tool_use", id: "a1", name: "mcp__claude-artifacts__publish_files", input: {} }] } },
+      { type: "user", message: { content: [{ type: "tool_result", tool_use_id: "a1", content: [{ type: "text", text: JSON.stringify({ slug: "s-" + id, url: "https://claude.ai/artifact/" + id }) }] }] } },
+    ].map((x) => JSON.stringify(x)).join("\n")); return f; };
+    const artHook = (id) => execFileSync(process.execPath, [join(dirname(CLI), "hooks", "sync-reminder.mjs")], { env: ENV, encoding: "utf8", input: JSON.stringify({ session_id: `art-${id}-${Date.now() - (Date.now() % 1e6)}-${process.pid}`, transcript_path: artLog(id), cwd: join(dir, "elsewhere") }) });
+    assert.match(JSON.parse(artHook("Unlisted9")).reason, /artifact\/Unlisted9/);
+    assert.equal(artHook("Unlisted9"), "", "asks once per artifact");
+    assert.equal(artHook("AbC123"), "", "quiet when a project lists it");
+    assert.match(upd(JSON.stringify({ artifacts: { remove: ["AbC123"] }, todos: { remove: ["Artefakttest"] } })), /remove artifact: 3D/);
+
     // Logbook: read from <folder>/logbok/YYYY-MM.md (what cadkit /log writes), and added to by hand.
     const lampDir = join(dir, "lampa-cad"), lampLog = join(lampDir, "logbok");
     mkdirSync(join(lampDir, "v3", "parts"), { recursive: true }); mkdirSync(lampLog);

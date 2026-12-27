@@ -257,6 +257,8 @@ folder: C:/Users/you/Cad/plant-watering   # the project's own files (CAD, BOM, l
 todos:
   - { text: Print the enclosure, done: true }
   - { text: Solder the pump driver }
+artifacts:                # claude.ai artifacts about the project, shown at the top of its page
+  - { title: 3D model, url: "https://claude.ai/artifact/abc123" }
 images:
   - { file: media/plant-watering/20261121193000.jpg, caption: First test fit }
 drawings:                 # SVGs read from where they are, labels linked to needs
@@ -291,6 +293,11 @@ serves it with a `sandbox allow-scripts` content security policy: its own script
 but it gets an opaque origin, so it cannot read the app or call the API, and it cannot load anything
 from the network. Keep a guide self-contained (inline CSS, JS and images as data: URLs). Add or remove
 guides in the Guides tab, or with `project-update` (`{"guides": {"add": [{"title": "...", "file": "..."}], "remove": [1]}}`).
+
+**Artifacts.** claude.ai pages about the project (a 3D Builds model, a guide, a tool), as chips under the
+project's name on every tab. One artifact can be in several projects. Add or remove them with the pencil
+next to the chips, or with `project-update` (`{"artifacts": {"add": [{"title": "...", "url": "..."}], "remove": [1]}}`).
+The Claude Code hook (`install-hook`) asks the agent to link an artifact it published that no project lists.
 
 **Log.** The project's logbook, the one the cadkit `/log` skill keeps in the project folder:
 `<folder>/logbok/YYYY-MM.md`, one file per month, a `## YYYY-MM-DD weekday` heading per day and one

@@ -43,7 +43,7 @@ them, add bought parts to stock and mark a project as built.
 
 A project file can also hold planning: `status` (idea | planning | building | done | paused),
 `todos` (`{ text, done }`) and `images` (added in the app). Links go with the thing they are about:
-a shop link in the need's `buy.note`, and where a part came from in the item's `source`, not in the project. When the user asks to plan a project, write the to-dos there, and tick them off when they
+a shop link in the need's `buy.note`, and where a part came from in the item's `source`, not in the project. The exception is claude.ai artifacts: whenever you publish one, link it at once from every project it is about with `project-update <project>` and `{"artifacts": {"add": [{"title": "...", "url": "https://claude.ai/artifact/..."}]}}`. When the user asks to plan a project, write the to-dos there, and tick them off when they
 say a step is done. Keep the existing entries when you edit a project file.
 
 The user can also edit stock in the web app (`node {{TOOL_DIR}}/inv.mjs app`, http://localhost:4310),

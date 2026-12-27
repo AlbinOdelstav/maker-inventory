@@ -70,7 +70,8 @@ Go through the whole conversation, not only the last messages. Collect:
 | The user bought or received parts | stock: `adjust <id> +n` for an existing row; a new row (specific variant, see the inventory skill) for a new part |
 | Ordered but not arrived | a to-do ("Vänta på leverans: …"), not stock |
 | Parts used up, broken, or built into this project | `adjust <id> -n`, or set `in_use` in the app/YAML |
-| Web pages that mattered | with the thing they are about, only http(s) links you saw in the session: a shop page for a part still to buy in that need's `needs.buy` note; where a part in stock came from (shop, product page, kit) in the item's `source` (re-read the inventory YAML, edit the row, `validate`). Projects take no links of their own |
+| Web pages that mattered | with the thing they are about, only http(s) links you saw in the session: a shop page for a part still to buy in that need's `needs.buy` note; where a part in stock came from (shop, product page, kit) in the item's `source` (re-read the inventory YAML, edit the row, `validate`). Projects take no links of their own, except artifacts (next row) |
+| A claude.ai artifact was made or updated (3D Builds model, guide, tool) | `artifacts.add: [{title, url}]` in **every** project it is about, not only this one. This needs no question first; link it as soon as it is published |
 | The phase changed (idea → planning → building → done, or paused) | `status` |
 | The parts list changed (new design, new BOM) | update `needs` (see below); every new need gets a `purpose` |
 | What a part is for became clear or changed (wiring, design, a decision: "the IRLZ44N switch one coil motor each") | `needs.purpose`: one or two plain sentences on exactly what it does in this build, where it sits and why this variant. Fill in needs that have none (marked "purpose not given" by `project`) when the session or the project's BOM/README says it |
@@ -156,6 +157,6 @@ Ask once: apply all, or which numbers to skip. Nothing is written before the use
 
 - Tick a to-do because it was planned, discussed or "should work"; done means done.
 - Change stock from a shopping list, a BOM or a cart.
-- Touch other projects, or delete the user's to-dos without asking.
+- Touch other projects (except to link an artifact that is about them), or delete the user's to-dos without asking.
 - Invent links, or add a link you didn't see in the session.
 - Commit the user's data (`inventory/`, `projects/` are git-ignored on purpose).

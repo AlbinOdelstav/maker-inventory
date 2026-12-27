@@ -45,7 +45,7 @@ export function loadProjects(inv) {
     const proj = YAML.parse(text) ?? {};
     proj.needs = (proj.needs ?? []).map(withFoldedBuy);
     return { file: f, name: proj.name ?? f, notes: proj.notes, needs: proj.needs, version: hash(text),
-      status: proj.status, todos: proj.todos ?? [], links: proj.links ?? [], images: proj.images ?? [],
+      status: proj.status, todos: proj.todos ?? [], links: proj.links ?? [], artifacts: proj.artifacts ?? [], images: proj.images ?? [],
       drawings: proj.drawings ?? [], guides: proj.guides ?? [], prints: proj.prints ?? [], print_report: proj.print_report ?? null, folder: proj.folder ?? null,
       log: readLog(proj.folder),
       example: f.startsWith("_"), rows: computeCheck(inv, proj) };
@@ -619,7 +619,7 @@ export function projectErrors(p) {
 
 // ---------- project planning: status, to-dos, links, pictures ----------
 export const PROJECT_STATUSES = ["idea", "planning", "building", "done", "paused"];
-const PLAN_FIELDS = ["status", "folder", "todos", "links", "images", "drawings", "guides", "prints", "print_report"];
+const PLAN_FIELDS = ["status", "folder", "todos", "links", "artifacts", "images", "drawings", "guides", "prints", "print_report"];
 const IMAGE_TYPES = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "image/gif": "gif" };
 export const IMAGE_MAX_BYTES = 8 * 1024 * 1024;
 // Pictures live in projects/media/<folder>/<file>; the project YAML stores that path relative to projects/.
@@ -642,6 +642,11 @@ function cleanPlan(raw) {
   if (raw.links !== undefined) out.links = list(raw.links, "url").map((l) => {
     if (!/^https?:\/\/\S+$/i.test(str(l.url))) throw new InputError(`link must start with http:// or https://: ${str(l.url)}`);
     return str(l.title) ? { title: str(l.title), url: str(l.url) } : { url: str(l.url) };
+  });
+  // Artifacts: claude.ai pages about the project (a 3D Builds model, a guide, a tool), shown at the top of its page.
+  if (raw.artifacts !== undefined) out.artifacts = list(raw.artifacts, "url").map((a) => {
+    if (!/^https:\/\/claude\.ai\/\S+$/i.test(str(a.url))) throw new InputError(`artifact must be a https://claude.ai/ link: ${str(a.url)}`);
+    return { title: str(a.title) || "Artifact", url: str(a.url) };
   });
   if (raw.images !== undefined) out.images = list(raw.images, "file").map((i) => {
     mediaFile(str(i.file));
@@ -743,17 +748,17 @@ function readProject(file, expect) {
 
 function writeProjectFile(file, project) {
   const clean = { ...project };
-  for (const k of ["todos", "links", "images", "drawings", "guides", "prints"]) if (Array.isArray(clean[k]) && !clean[k].length) delete clean[k];
+  for (const k of ["todos", "links", "artifacts", "images", "drawings", "guides", "prints"]) if (Array.isArray(clean[k]) && !clean[k].length) delete clean[k];
   if (!clean.status) delete clean.status;
   if (!clean.print_report) delete clean.print_report;
   if (!clean.folder) delete clean.folder;
-  const doc = new YAML.Document(orderKeys(clean, ["name", "status", "folder", "notes", "todos", "links", "images", "drawings", "guides", "print_report", "prints", "needs"]));
+  const doc = new YAML.Document(orderKeys(clean, ["name", "status", "folder", "notes", "artifacts", "todos", "links", "images", "drawings", "guides", "print_report", "prints", "needs"]));
   YAML.visit(doc, { Pair(_, pair) {
     const k = pair.key?.value;
     // buy stays on one line unless a multi-line note needs block style to read well.
     const multiline = k === "buy" && pair.value?.items?.some((i) => String(i.value?.value ?? "").includes("\n"));
     if (["match", "buy", "tags", "specs"].includes(k) && pair.value && !multiline) pair.value.flow = true;
-    if (["todos", "links", "images", "guides", "prints", "parts"].includes(k) && pair.value?.items) for (const m of pair.value.items) m.flow = true;
+    if (["todos", "links", "artifacts", "images", "guides", "prints", "parts"].includes(k) && pair.value?.items) for (const m of pair.value.items) m.flow = true;
   } });
   const out = projPath(file);
   writeFileSync(`${out}.tmp`, `${PROJECT_HEADER}\n\n${doc.toString({ lineWidth: 0 })}`);
@@ -887,7 +892,7 @@ export function findProjectFile(query) {
 //     needs: { purpose: [{ ref, text }], buy: [{ ref, note, group, qty, price, stage, ordered }], sources: [{ ref, add, remove, set }], note, needed: [{ ref, value: yes|unsure|optional }] }, folder,
 //     prints: { printed: [{ ref, n }], set: [{ ref, done }] },
 //     drawings: { add: [{ title, file }], remove: [ref], map: [{ drawing, label, need }], unmap: [{ drawing, label }] },
-//     guides: { add: [{ title, file }], remove: [ref] } }
+//     guides: { add: [{ title, file }], remove: [ref] }, artifacts: { add: [{ title, url }], remove: [ref] } }
 // A ref is a 1-based number, the exact text, or a part of the text that matches only one entry.
 // Returns what changed; with dryRun nothing is written.
 export function updateProjectPlan({ file, patch, expect, dryRun = false }) {
@@ -1064,10 +1069,24 @@ export function updateProjectPlan({ file, patch, expect, dryRun = false }) {
     guides.push({ title: String(g.title ?? "").trim(), file: f }); changes.push(`add guide: ${g.title || f}`);
   }
 
-  const real = changes.filter((c) => !/^(already listed|link already there|drawing already there|guide already there)/.test(c));
+  // Artifacts: { artifacts: { add: [{ title, url }], remove: [ref] } }. Adding a listed url with a new title renames it.
+  let artifacts = (proj.artifacts ?? []).map((a) => ({ ...a }));
+  const aw = p.artifacts ?? {};
+  const dropArts = new Set((aw.remove ?? []).map((ref) => find(artifacts, ref, "url", "artifact")));
+  for (const i of dropArts) changes.push(`remove artifact: ${artifacts[i].title}`);
+  artifacts = artifacts.filter((_, i) => !dropArts.has(i));
+  for (const a of aw.add ?? []) {
+    const url = String((typeof a === "string" ? a : a?.url) ?? "").trim(), title = String(a?.title ?? "").trim();
+    const was = artifacts.find((x) => x.url === url);
+    if (was && (!title || title === was.title)) { changes.push(`artifact already there: ${was.title}`); continue; }
+    if (was) { changes.push(`rename artifact: ${was.title} -> ${title}`); was.title = title; continue; }
+    artifacts.push({ title, url }); changes.push(`add artifact: ${title || url}`);
+  }
+
+  const real = changes.filter((c) => !/^(artifact already there|already listed|link already there|drawing already there|guide already there)/.test(c));
   if (!dryRun && real.length) {
     // saveProject validates everything (status, http links) and refuses if the file changed meanwhile.
-    const project = { name: proj.name, notes, needs, status: status ?? "", folder: folder ?? "", todos: keptTodos, links: keptLinks, prints, drawings, guides };
+    const project = { name: proj.name, notes, needs, status: status ?? "", folder: folder ?? "", todos: keptTodos, links: keptLinks, artifacts, prints, drawings, guides };
     saveProject({ originalFile: file, project, expect: expect ?? hash(readFileSync(projPath(file), "utf8")) });
   }
   return { file, changes, written: !dryRun && real.length > 0 };

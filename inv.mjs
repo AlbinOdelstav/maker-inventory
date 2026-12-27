@@ -158,7 +158,7 @@ function projectShow(q, asJson) {
   const count = (s) => p.rows.filter((r) => r.status === s).length;
   if (asJson) {
     return console.log(JSON.stringify({ file: p.file, name: p.name, status: p.status ?? null, folder: p.folder ?? null, notes: p.notes ?? null, version: p.version,
-      todos: p.todos.map((t, i) => ({ n: i + 1, text: t.text, done: !!t.done })), links: p.links.map((l, i) => ({ n: i + 1, ...l })),
+      todos: p.todos.map((t, i) => ({ n: i + 1, text: t.text, done: !!t.done })), links: p.links.map((l, i) => ({ n: i + 1, ...l })), artifacts: p.artifacts.map((a, i) => ({ n: i + 1, ...a })),
       images: p.images.length, needs: { ok: count("OK"), short: count("SHORT"), missing: count("MISSING"),
         open: p.rows.filter((r) => r.status !== "OK").map((r) => ({ need: r.need, qty: r.qty, have: r.got, unit: r.unit, optional: r.optional, unsure: r.unsure, stage: r.buy?.stage ?? "explore", ordered: r.buy?.ordered ?? null })),
         list: p.rows.map((r, i) => ({ n: i + 1, need: r.need, status: r.status, qty: r.qty, have: r.got, unit: r.unit, purpose: r.purpose ?? null, sources: r.sources })) } }, null, 2));
@@ -166,6 +166,7 @@ function projectShow(q, asJson) {
   console.log(`# ${p.name}  (${p.file})${p.status ? `  [${p.status}]` : ""}`);
   if (p.folder) console.log(`Folder: ${p.folder}`);
   if (p.notes) console.log(`\n${p.notes}`);
+  if (p.artifacts.length) { console.log(`\n## Artifacts`); p.artifacts.forEach((a, i) => console.log(`${String(i + 1).padStart(3)}. ${a.title}  ${a.url}`)); }
   const done = p.todos.filter((t) => t.done).length;
   console.log(`\n## To do (${done}/${p.todos.length} done)`);
   p.todos.forEach((t, i) => console.log(`${String(i + 1).padStart(3)}. [${t.done ? "x" : " "}] ${t.text}`));
