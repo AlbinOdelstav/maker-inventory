@@ -617,6 +617,32 @@ try {
     assert.equal((await r.json()).state.trash.length, 0);
     assert.equal((await call("POST", "/api/trash/nope/restore", {})).status, 409);
   } finally { srv.kill(); }
+  // Claude sessions: matched by folder, and links for opening one or starting a new chat.
+  {
+    const cdir = join(dir, "claude-app"), org = join(cdir, "claude-code-sessions", "acc", "org"), pdir = join(dir, "cad", "robot");
+    mkdirSync(org, { recursive: true });
+    const sess = (id, cwd, x = {}) => writeFileSync(join(org, `local_${id}.json`), JSON.stringify({ sessionId: `local_${id}`, title: id, cwd, lastActivityAt: 1, ...x }));
+    sess("a", pdir); sess("b", join(pdir, "v2"), { lastActivityAt: 2 }); sess("c", pdir + "-other"); sess("d", pdir, { isArchived: true });
+    writeFileSync(join(org, "local_broken.json"), "{");
+    const long = "Åäö & 100 % 🤖 ".repeat(400);
+    writeFileSync(join(dir, "projects", "robot.yaml"), JSON.stringify({ name: "Robot", folder: pdir, notes: long, needs: [] }));
+    writeFileSync(join(dir, "projects", "fresh.yaml"), JSON.stringify({ name: "Fresh", notes: "A new thing", status: "idea", needs: [] }));
+    // lib.mjs was loaded above with another data folder, so the links are made in a process of their own.
+    const node = (code) => JSON.parse(execFileSync(process.execPath, ["--input-type=module", "-e", `import * as c from ${JSON.stringify(new URL("../claude.mjs", import.meta.url).href)};\nconst tryIt = (f) => { try { return f(); } catch (e) { return { error: e.message }; } };\nconsole.log(JSON.stringify(${code}))`], { env: { ...ENV, MAKER_CLAUDE_DIR: cdir }, encoding: "utf8" }));
+    const all = node("c.claudeSessions()");
+    assert.deepEqual(all.projects["robot.yaml"].sessions.map((s) => s.id), ["local_b", "local_a"]);
+    assert.equal(all.projects["fresh.yaml"].suggest, join(dir, "cad", "fresh"));
+    assert.equal(node('c.claudeLink({ file: "robot.yaml", session: "local_a" })').link, "claude://claude.ai/epitaxy/local_a");
+    assert.ok(node('tryIt(() => c.claudeLink({ file: "robot.yaml", session: "local_c" }))').error, "another folder's session");
+    const cont = new URL(node('c.claudeLink({ file: "robot.yaml", lang: "sv" })').link);
+    assert.ok(cont.href.length <= 2000 && cont.searchParams.get("q").startsWith("Projekt: Robot\n") && !cont.searchParams.get("q").includes("3D Builds"));
+    assert.ok(node('tryIt(() => c.claudeLink({ file: "fresh.yaml", folder: "fresh" }))').error, "relative folder");
+    const first = new URL(node(`c.claudeLink({ file: "fresh.yaml", folder: ${JSON.stringify(join(dir, "cad", "fresh"))} })`).link);
+    assert.equal(first.searchParams.get("folder"), join(dir, "cad", "fresh"));
+    assert.match(first.searchParams.get("q"), /^Project: Fresh\n\nWhat it is:\nA new thing\n[^]*3D Builds/);
+    assert.ok(existsSync(join(dir, "cad", "fresh")));
+    assert.match(readFileSync(join(dir, "projects", "fresh.yaml"), "utf8"), /status: idea\nfolder: /);
+  }
   console.log("smoke test passed");
 } finally {
   rmSync(dir, { recursive: true, force: true });

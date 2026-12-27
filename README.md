@@ -173,6 +173,7 @@ hooks/               sync-reminder.mjs, the Claude Code Stop hook (installed by 
 inv.mjs              the CLI
 lib.mjs              shared logic: loading, matching, checks, validation, safe writes
 server.mjs           the local web app server (JSON API on 127.0.0.1)
+claude.mjs           Claude desktop sessions per project and the links that open them
 desktop.mjs          desktop window launcher and Start menu shortcut
 html.mjs, web/       the app page (vanilla JS/CSS, no build step), live or as a snapshot
 test/smoke.mjs       npm test
@@ -305,10 +306,18 @@ but it gets an opaque origin, so it cannot read the app or call the API, and it 
 from the network. Keep a guide self-contained (inline CSS, JS and images as data: URLs). Add or remove
 guides in the Guides tab, or with `project-update` (`{"guides": {"add": [{"title": "...", "file": "..."}], "remove": [1]}}`).
 
-**Artifacts.** claude.ai pages about the project (a 3D Builds model, a guide, a tool), as chips under the
-project's name on every tab. One artifact can be in several projects. Add or remove them with the pencil
-next to the chips, or with `project-update` (`{"artifacts": {"add": [{"title": "...", "url": "..."}], "remove": [1]}}`).
+**Artifacts.** claude.ai pages about the project (a 3D Builds model, a guide, a tool), in a menu under the
+project's name on every tab. One artifact can be in several projects. Add or remove them at the bottom
+of the menu, or with `project-update` (`{"artifacts": {"add": [{"title": "...", "url": "..."}], "remove": [1]}}`).
 The Claude Code hook (`install-hook`) asks the agent to link an artifact it published that no project lists.
+
+**Claude sessions.** With the Claude desktop app installed, the menu **Claude** at the top of a project lists its Code sessions: the
+ones started in the project's `folder` or below it, newest first (archived ones are left out). Click one to open
+it. **New session** opens a new chat in that folder with the project's title, description and file filled in. A
+project without sessions gets **Start building with Claude** instead, which also asks for a first 3D model (a
+3D Builds artifact). Nothing is sent until you press Enter in Claude. A project without a folder gets to pick one
+first; it is created and saved in the project. The app's files are only read; `MAKER_CLAUDE_DIR` points
+elsewhere if they are not in the usual place.
 
 **Log.** The project's logbook, the one the cadkit `/log` skill keeps in the project folder:
 `<folder>/logbok/YYYY-MM.md`, one file per month, a `## YYYY-MM-DD weekday` heading per day and one

@@ -15,6 +15,7 @@ import YAML from "yaml";
 
 const IMAGE_MIME = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", gif: "image/gif" };
 import { renderApp } from "./html.mjs";
+import { claudeSessions, claudeLink } from "./claude.mjs";
 import { desktopStatus, installDesktop, uninstallDesktop } from "./desktop.mjs";
 
 function state() {
@@ -56,7 +57,7 @@ async function readJson(req, limit = 1e6) {
   try { return JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}"); } catch { throw new InputError("invalid JSON"); }
 }
 
-export function startServer({ port = 4310, open = true, host = "127.0.0.1", quiet = false } = {}) {
+export function startServer({ port = 4310, open = true, host = "127.0.0.1", quiet = false, opener = openExternal } = {}) {
   const server = createServer(async (req, res) => {
     try {
       // Only answer requests addressed to this machine (blocks DNS-rebinding).
@@ -134,6 +135,17 @@ export function startServer({ port = 4310, open = true, host = "127.0.0.1", quie
         const body = await readJson(req);
         const r = addLogEntry({ file: decodeURIComponent(lg[1]), kind: body.kind, text: body.text, why: body.why, instead: body.instead, tag: body.tag, day: body.day, time: body.time });
         return send(res, 201, { ...r, state: state() });
+      }
+      // Claude sessions that belong to each project. Kept out of /api/state: the files change all the time while Claude works.
+      if (req.method === "GET" && url.pathname === "/api/claude") return send(res, 200, claudeSessions());
+      // Open a session of the project ({ session }) or a new chat about it. The link is made here, never taken from the page.
+      const cl = url.pathname.match(/^\/api\/projects\/([^/]+)\/claude$/);
+      if (cl && req.method === "POST") {
+        const body = await readJson(req);
+        const r = claudeLink({ file: decodeURIComponent(cl[1]), session: body.session, folder: body.folder, lang: body.lang, expect: body.expect });
+        if (body.session === undefined) refreshSnapshot();
+        opener(r.link);
+        return send(res, 200, { ...r, state: state() });
       }
       const pi = url.pathname.match(/^\/api\/projects\/([^/]+)\/prints\/import$/);
       if (pi && req.method === "POST") {
