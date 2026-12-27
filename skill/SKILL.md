@@ -42,9 +42,15 @@ Projects you write show up in the app's Projects page, where the user can also c
 them, add bought parts to stock and mark a project as built.
 
 A project file can also hold planning: `status` (idea | planning | building | done | paused),
-`todos` (`{ text, done }`) and `images` (added in the app). Links go with the thing they are about:
+`todos` (`{ text, group, done }`, group = optional heading) and `images` (added in the app). Links go with the thing they are about:
 a shop link in the need's `buy.note`, and where a part came from in the item's `source`, not in the project. The exception is claude.ai artifacts: whenever you publish one, link it at once from every project it is about with `project-update <project>` and `{"artifacts": {"add": [{"title": "...", "url": "https://claude.ai/artifact/..."}]}}`. When the user asks to plan a project, write the to-dos there, and tick them off when they
 say a step is done. Keep the existing entries when you edit a project file.
+
+Loose ideas that are not projects yet are on the app's Ideas page (`{{DATA_DIR}}/projects/ideas/ideas.yaml`).
+When the user wants to save an idea for later, run `node {{TOOL_DIR}}/inv.mjs idea-add "<title>" "<description>" --tags a,b --hours n --print-hours n`;
+`ideas` lists them with their tags, so reuse those. `hours` is your rough guess of the hands-on time, and `print-hours`
+the 3D print time in the worst case (redone prints included, 0 = nothing to print). Mark a favorite (`--favorite`) only when the user says so. When they want to start on an idea, run
+`idea-to-project <id>`: it creates the project and takes the idea off the list. Don't create a project file until they want to start on it.
 
 The user can also edit stock in the web app (`node {{TOOL_DIR}}/inv.mjs app`, http://localhost:4310),
 so re-read a YAML file right before you edit it. If they want to look at or edit the inventory

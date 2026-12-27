@@ -33,6 +33,13 @@ those files, and answer **"do I have everything for this idea, and what do I nee
     note, and where a part came from in the item's **source** (shop, product link, kit), so you can
     check it or buy more from the same place. Add pictures with a button, by dropping
     them on the page or by pasting with Ctrl+V.
+  - **Ideas:** a simple list of things you might build but that are not projects yet. Click a title
+    to read its description; add, edit and delete them on the page. Star the ones you like best (they
+    come first), give them **tags** and a rough time (hands-on hours plus worst-case **print time**), and narrow
+    the list by tag, total time or search. Tags add up: `dog` + `wtf` shows ideas with both.
+    Drag the handle to put them in your own order (numbered, favorites separately), or sort by total, build or
+    print time, or name; **Keep this order** makes a sorted view your own order.
+    **Make it a project** turns an idea into a project with the same title and description.
   - **Settings:** language (English/Swedish), theme, a data check, a snapshot rebuild and
     installation of the agent skill.
 - **A desktop window** (`node inv.mjs desktop`): the same app in a window of its own, started
@@ -51,7 +58,7 @@ The app writes straight to the YAML files, so you and your agents share one sour
 - **When an agent changes a file while the app is open**, the app reloads by itself.
 - **When you save over a file that changed since you loaded it**, the app refuses and asks you to
   check and save again.
-- **What you delete in the app can be undone.** Items, projects, needs and pictures go to
+- **What you delete in the app can be undone.** Items, projects, ideas, needs and pictures go to
   `trash/` (git-ignored) for 30 days: click Undo on the notice, press `Ctrl+Z`, or restore them
   from the Deleted page. Agents that edit the YAML directly bypass the trash.
 - **The server listens on `127.0.0.1` only.** It accepts JSON writes from its own page and
@@ -116,6 +123,9 @@ node inv.mjs html                 # rebuild overview.html only
 node inv.mjs cad                  # CAD dimension links: linked, broken, missing
 node inv.mjs project [<project>]  # list projects, or one project's status, numbered to-dos, needs
 node inv.mjs project-update <project> '<json>' [--dry-run]   # tick/add/edit to-dos, status, needs
+node inv.mjs ideas [--json]       # ideas that are not projects yet
+node inv.mjs idea-add "<title>" ["<description>"] [--tags a,b] [--hours n] [--print-hours n] [--favorite]   # add one (change or delete it in the app)
+node inv.mjs idea-to-project <idea>   # turn an idea (id or exact title) into a project
 node inv.mjs install-hook [--remove]   # Claude Code sync reminder (see "Workflow with an agent")
 node inv.mjs prints-import <project> [<build_report.txt>]   # print list from a CAD build report
 ```
@@ -154,6 +164,7 @@ inventory/           your stock, one file per kind (created by init, git-ignored
   consumables.yaml   wire, dupont, heat-shrink, glue, solder ...
   tools.yaml         printer, soldering iron, multimeter ...
 projects/            what each project needs (git-ignored)
+  ideas/ideas.yaml   ideas that are not projects yet: list of { id, title, favorite, hours, print_hours, tags, description }
 trash/               what the app deleted, kept 30 days for undo (git-ignored)
 templates/inventory/ empty files with schema comments (copied by init)
 examples/projects/   example project file
@@ -256,7 +267,7 @@ status: building          # idea | planning | building | done | paused
 folder: C:/Users/you/Cad/plant-watering   # the project's own files (CAD, BOM, log)
 todos:
   - { text: Print the enclosure, done: true }
-  - { text: Solder the pump driver }
+  - { text: Solder the pump driver, group: Electronics }   # group (optional): shown under that heading, done tasks stay in place
 artifacts:                # claude.ai artifacts about the project, shown at the top of its page
   - { title: 3D model, url: "https://claude.ai/artifact/abc123" }
 images:

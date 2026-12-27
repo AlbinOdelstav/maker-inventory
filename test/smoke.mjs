@@ -151,6 +151,15 @@ try {
     p2 = (await r.json()).state.projects.find((p) => p.file === "lampa-v2.yaml");
     assert.equal(p2.todos.length, 2, "saving needs alone keeps the to-dos");
     assert.equal(p2.links[0].url, "https://example.com/cad");
+    // To-do headings: kept when saving, and a task dropped under another heading gets it.
+    r = await call("PUT", "/api/projects/lampa-v2.yaml", { project: { name: p2.name, needs: p2.needs, todos: [{ text: "a", group: "G1" }, { text: "b", group: "G2", done: true }] }, expect: p2.version });
+    p2 = (await r.json()).state.projects.find((p) => p.file === "lampa-v2.yaml");
+    assert.deepEqual(p2.todos, [{ text: "a", group: "G1" }, { text: "b", group: "G2", done: true }]);
+    r = await call("POST", "/api/projects/lampa-v2.yaml/move", { list: "todos", from: 0, to: 0, group: "G2", expect: p2.version });
+    p2 = (await r.json()).state.projects.find((p) => p.file === "lampa-v2.yaml");
+    assert.equal(p2.todos[0].group, "G2");
+    r = await call("PUT", "/api/projects/lampa-v2.yaml", { project: { name: p2.name, needs: p2.needs, todos: [{ text: "Print the base" }, { text: "Solder", done: true }] }, expect: p2.version });
+    p2 = (await r.json()).state.projects.find((p) => p.file === "lampa-v2.yaml");
     r = await call("PUT", "/api/projects/lampa-v2.yaml", { project: { name: p2.name, needs: p2.needs, links: [{ url: "javascript:alert(1)" }] }, expect: p2.version });
     assert.equal(r.status, 400, "only http(s) links");
     r = await call("PUT", "/api/projects/lampa-v2.yaml", { project: { name: p2.name, needs: p2.needs, status: "someday" }, expect: p2.version });
@@ -554,6 +563,52 @@ try {
     r = await call("POST", "/api/trash/" + tr.undo + "/restore", {});
     assert.equal((await r.json()).restored.file, "trash-test.yaml");
     assert.ok(existsSync(join(dir, "projects", pic)), "project pictures restored");
+    // Ideas: add, change, conflict, delete and undo; never listed as a project.
+    r = await call("POST", "/api/ideas", { title: "Dog puzzle", description: "Buttons\nand servos" });
+    assert.equal(r.status, 201);
+    let is = (await r.json()).state;
+    assert.deepEqual(is.ideas, [{ id: "dog-puzzle", title: "Dog puzzle", description: "Buttons\nand servos" }]);
+    assert.equal((await call("POST", "/api/ideas", { title: " " })).status, 400, "title required");
+    run("idea-add", "Dog puzzle", "same title, own id");
+    assert.match(run("ideas"), /- Dog puzzle\n  same title/);
+    assert.equal((await call("PUT", "/api/ideas/dog-puzzle", { title: "X", expect: is.ideasVersion })).status, 409, "changed elsewhere");
+    is = await (await call("GET", "/api/state")).json();
+    assert.deepEqual(is.ideas.map((x) => x.id), ["dog-puzzle", "dog-puzzle-2"], "a new idea comes last");
+    r = await call("PUT", "/api/ideas/dog-puzzle", { title: "Cat puzzle", description: "", expect: is.ideasVersion });
+    assert.equal(r.status, 200);
+    is = (await r.json()).state;
+    assert.deepEqual(is.ideas[0], { id: "dog-puzzle", title: "Cat puzzle", description: "" });
+    r = await (await call("DELETE", "/api/ideas/dog-puzzle", { expect: is.ideasVersion })).json();
+    assert.equal(r.state.ideas.length, 1);
+    r = await (await call("POST", "/api/trash/" + r.undo + "/restore", {})).json();
+    assert.deepEqual(r.state.ideas, is.ideas, "back in its place");
+    assert.ok(!r.state.projects.some((p) => /idea/.test(p.file)));
+    // The user's own order.
+    r = await call("POST", "/api/ideas/order", { order: ["dog-puzzle-2", "dog-puzzle"], expect: r.state.ideasVersion });
+    assert.deepEqual((await r.json()).state.ideas.map((x) => x.id), ["dog-puzzle-2", "dog-puzzle"]);
+    assert.equal((await call("POST", "/api/ideas/order", { order: ["dog-puzzle"] })).status, 409, "every idea once");
+    // Tags, build time and favorite; a field left out stays, an empty one is cleared.
+    const putIdea = async (b) => { const v = (await (await call("GET", "/api/state")).json()).ideasVersion; return call("PUT", "/api/ideas/dog-puzzle", { ...b, expect: v }); };
+    assert.deepEqual((await (await putIdea({ tags: "Dog, #wtf, dog", hours: "2,5" })).json()).idea, { id: "dog-puzzle", title: "Cat puzzle", description: "", tags: ["dog", "wtf"], hours: 2.5 });
+    assert.deepEqual((await (await putIdea({ favorite: true })).json()).idea, { id: "dog-puzzle", title: "Cat puzzle", description: "", tags: ["dog", "wtf"], hours: 2.5, favorite: true });
+    assert.equal((await putIdea({ hours: "soon" })).status, 400);
+    assert.equal((await putIdea({ print_hours: -1 })).status, 400);
+    assert.equal((await (await putIdea({ print_hours: "0" })).json()).idea.print_hours, 0, "0 = nothing to print");
+    assert.equal((await (await putIdea({ print_hours: "" })).json()).idea.print_hours, undefined);
+    assert.deepEqual((await (await putIdea({ favorite: false, tags: "", hours: "" })).json()).idea, { id: "dog-puzzle", title: "Cat puzzle", description: "" });
+    // An idea becomes a project and leaves the list; restoring it from the trash works.
+    let ip = await (await call("GET", "/api/state")).json();
+    assert.equal((await call("POST", "/api/ideas/dog-puzzle-2/project", { expect: "old" })).status, 409);
+    r = await call("POST", "/api/ideas/dog-puzzle-2/project", { note: "~3 h", expect: ip.ideasVersion });
+    assert.equal(r.status, 201);
+    ip = await r.json();
+    const made = ip.state.projects.find((p) => p.file === ip.file);
+    assert.deepEqual([made.name, made.status, made.notes], ["Dog puzzle", "idea", "same title, own id\n\n~3 h"]);
+    assert.deepEqual(ip.state.ideas.map((x) => x.id), ["dog-puzzle"]);
+    assert.equal(ip.state.trash[0].kind, "idea");
+    run("idea-add", "From CLI"); assert.match(run("idea-to-project", "from cli"), /from-cli\.yaml/);
+    run("idea-add", "--tags", "a,b", "Flagged", "--hours", "3", "--print-hours", "6", "text", "--favorite");
+    assert.match(run("ideas"), /- ★ Flagged \(~3 h \+ up to 6 h printing\) \[a, b\]\n  text/);
     // Delete for good: one entry, then everything.
     ts = await (await call("GET", "/api/state")).json();
     const n0 = ts.trash.length;

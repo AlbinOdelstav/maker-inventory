@@ -16,6 +16,9 @@
 //   cad                             CAD component links: linked, unlinked electronics/hardware, broken
 //   project [<project>] [--json]    list projects, or one project's status, to-dos and needs at a glance
 //   project-update <project> <json|-> [--dry-run]   tick/add/edit to-dos, set status, needs (see README)
+//   ideas [--json]                  list the ideas that are not projects yet
+//   idea-add <title> [<description>] [--tags a,b] [--hours n] [--print-hours n] [--favorite]   add an idea (change or delete one in the app)
+//   idea-to-project <idea>          turn an idea (id or exact title) into a project
 //   install-hook [--remove]         Claude Code hook that reminds the agent to run /sync-project after progress
 //   prints-import <project> [<report>]   read the PRINT LIST of a CAD build report into the project (keeps counts printed)
 
@@ -24,7 +27,7 @@ import { join, resolve, basename } from "node:path";
 import { fileURLToPath } from "node:url";
 import YAML from "yaml";
 import { ROOT, DATA, INV_DIR, PROJ_DIR, norm, unitOf, inventoryExists, loadInventory, loadProjects, computeCheck, validateAll, initData, installSkill,
-  loadCadLibrary, cadWarnings, CAD_FILES, adjustStock, findProjectFile, updateProjectPlan, installHook, uninstallHook, importPrints } from "./lib.mjs";
+  loadCadLibrary, cadWarnings, CAD_FILES, adjustStock, findProjectFile, updateProjectPlan, installHook, uninstallHook, importPrints, loadIdeas, saveIdea, ideaToProject } from "./lib.mjs";
 import { renderApp } from "./html.mjs";
 
 function requireInventory() {
@@ -134,7 +137,7 @@ function cad() {
 function writeHtml() {
   const inv = requireInventory();
   const out = join(DATA, "overview.html");
-  writeFileSync(out, renderApp({ snapshot: { items: inv, projects: loadProjects(inv), cad: loadCadLibrary(), generatedAt: new Date().toISOString() } }));
+  writeFileSync(out, renderApp({ snapshot: { items: inv, projects: loadProjects(inv), ideas: loadIdeas().ideas, cad: loadCadLibrary(), generatedAt: new Date().toISOString() } }));
   console.log(`Overview: ${out}`);
 }
 
@@ -158,7 +161,7 @@ function projectShow(q, asJson) {
   const count = (s) => p.rows.filter((r) => r.status === s).length;
   if (asJson) {
     return console.log(JSON.stringify({ file: p.file, name: p.name, status: p.status ?? null, folder: p.folder ?? null, notes: p.notes ?? null, version: p.version,
-      todos: p.todos.map((t, i) => ({ n: i + 1, text: t.text, done: !!t.done })), links: p.links.map((l, i) => ({ n: i + 1, ...l })), artifacts: p.artifacts.map((a, i) => ({ n: i + 1, ...a })),
+      todos: p.todos.map((t, i) => ({ n: i + 1, text: t.text, done: !!t.done, ...(t.group ? { group: t.group } : {}) })), links: p.links.map((l, i) => ({ n: i + 1, ...l })), artifacts: p.artifacts.map((a, i) => ({ n: i + 1, ...a })),
       images: p.images.length, needs: { ok: count("OK"), short: count("SHORT"), missing: count("MISSING"),
         open: p.rows.filter((r) => r.status !== "OK").map((r) => ({ need: r.need, qty: r.qty, have: r.got, unit: r.unit, optional: r.optional, unsure: r.unsure, stage: r.buy?.stage ?? "explore", ordered: r.buy?.ordered ?? null })),
         list: p.rows.map((r, i) => ({ n: i + 1, need: r.need, status: r.status, qty: r.qty, have: r.got, unit: r.unit, purpose: r.purpose ?? null, sources: r.sources })) } }, null, 2));
@@ -214,6 +217,8 @@ async function projectUpdate(q, src, dryRun) {
     if (r.written) console.log(`saved ${file}`);
   } catch (e) { console.error(e.message); process.exit(1); }
 }
+
+const ideaTime = (x) => [x.hours && `~${x.hours} h`, x.print_hours && `up to ${x.print_hours} h printing`].filter(Boolean).join(" + ");
 
 function init() {
   const created = initData();
@@ -287,6 +292,26 @@ Find "Maker Inventory" in the Start menu; right-click it to pin it to the taskba
     break;
   case "project": projectShow(pos[0], flags.includes("--json")); break;
   case "project-update": await projectUpdate(pos[0], pos[1], flags.includes("--dry-run")); break;
+  case "ideas": {
+    const { ideas } = loadIdeas();
+    if (flags.includes("--json")) console.log(JSON.stringify(ideas, null, 2));
+    else console.log(ideas.map((x) => `- ${x.favorite ? "★ " : ""}${x.title}${ideaTime(x) ? ` (${ideaTime(x)})` : ""}${x.tags ? ` [${x.tags.join(", ")}]` : ""}${x.description ? `\n${x.description.split("\n").map((l) => `  ${l}`).join("\n")}` : ""}`).join("\n") || "(no ideas)");
+    break;
+  }
+  case "idea-to-project": {
+    const { ideas } = loadIdeas(), x = ideas.find((i) => i.id === pos[0]) ?? ideas.find((i) => norm(i.title) === norm(pos[0]));
+    if (!pos[0] || !x) { console.error(pos[0] ? `no idea "${pos[0]}" (list them with: ideas --json)` : "usage: idea-to-project <id or exact title>"); process.exit(2); }
+    try { const file = ideaToProject({ id: x.id, note: ideaTime(x) ? `Estimated time: ${ideaTime(x)}` : "" }); if (inventoryExists()) writeHtml(); console.log(`Created project: ${file}`); }
+    catch (e) { console.error(e.message); process.exit(1); }
+    break;
+  }
+  case "idea-add": {
+    const words = args.filter((a, i) => !a.startsWith("--") && !["--tags", "--hours", "--print-hours"].includes(args[i - 1]));
+    if (!words[0]) { console.error('usage: idea-add "<title>" ["<description>"] [--tags a,b] [--hours n] [--print-hours n] [--favorite]'); process.exit(2); }
+    try { const x = saveIdea({ title: words[0], description: words[1], tags: flagVal("--tags"), hours: flagVal("--hours"), print_hours: flagVal("--print-hours"), favorite: flags.includes("--favorite") }); if (inventoryExists()) writeHtml(); console.log(`Added idea: ${x.title}`); }
+    catch (e) { console.error(e.message); process.exit(1); }
+    break;
+  }
   case "prints-import": {
     if (!pos[0]) { console.error("usage: prints-import <project> [<build_report.txt>]   (the report path is remembered)"); process.exit(2); }
     try {

@@ -434,8 +434,115 @@ export function deleteItem({ id, expect = {} }) {
   return trashAdd({ kind: "item", label: raw?.name || id, data: { file: prev._file, item: raw } });
 }
 
+// ---------- ideas: loose ideas that are not projects yet ----------
+// projects/ideas/ideas.yaml: a list of { id, title, description, tags, hours, print_hours, favorite }. hours is a rough
+// guess of the hands-on time to build it (design, code, solder, assemble); print_hours is the 3D print time in the
+// worst case, failed and redone prints included (0 = nothing to print). The order in the file is the user's own
+// order: the app numbers favorites and the other ideas 1, 2, 3 ... from it. In a subfolder of projects/, so it is never
+// read as a project but follows along when that folder is backed up. A row written by hand may leave out id.
+export const IDEAS_FILE = join(PROJ_DIR, "ideas", "ideas.yaml");
+const IDEAS_HEADER = "# Ideas that are not projects yet: title and description. Edited in the maker-inventory app or by hand.";
+const freeIdeaId = (title, taken) => {
+  const base = projectFileName(title).replace(/\.yaml$/, "");
+  let id = base;
+  for (let i = 2; taken.has(id); i++) id = `${base}-${i}`;
+  return id;
+};
+// Labels are free text, lower case, without # and doubles: "Hund, #wtf" -> ["hund", "wtf"].
+const cleanIdeaTags = (v) => [...new Set([].concat(v ?? []).flatMap((x) => String(x).split(",")).map((x) => norm(x).replace(/^#+/, "").trim()).filter(Boolean))];
+function parseIdeaHours(v, name = "hours", min = 0.1) {
+  if (v === null || String(v).trim() === "") return undefined;
+  const n = Number(String(v).trim().replace(",", "."));
+  if (!Number.isFinite(n) || n < min) throw new InputError(`${name} must be a number ${min ? "> 0" : ">= 0"}, not "${v}"`);
+  return Math.round(n * 10) / 10;
+}
+export function loadIdeas() {
+  const text = existsSync(IDEAS_FILE) ? readFileSync(IDEAS_FILE, "utf8") : "";
+  const data = YAML.parse(text) ?? [];
+  if (!Array.isArray(data)) throw new Error("ideas.yaml: top level must be a list");
+  const rows = data.filter(Boolean).map((r) => (typeof r === "object" ? r : { title: String(r) }));
+  const taken = new Set(rows.map((r) => r.id).filter(Boolean).map(String)), seen = new Set();
+  const ideas = rows.map((r) => {
+    const title = String(r.title ?? "").trim();
+    let id = r.id ? String(r.id) : "";
+    if (!id || seen.has(id)) { id = freeIdeaId(title || "idea", taken); taken.add(id); }
+    seen.add(id);
+    const { tags, ...rest } = r, labels = cleanIdeaTags(tags);
+    return { ...rest, id, title, description: String(r.description ?? "").trim(), ...(labels.length ? { tags: labels } : {}) };
+  });
+  return { ideas, version: hash(text) };
+}
+function writeIdeas(ideas) {
+  mkdirSync(dirname(IDEAS_FILE), { recursive: true });
+  const rows = ideas.map(({ description, ...r }) => orderKeys(description ? { ...r, description } : r, ["id", "title", "favorite", "hours", "print_hours", "tags", "description"]));
+  const doc = new YAML.Document(rows);
+  YAML.visit(doc, { Pair(_, pair) { if (pair.key?.value === "tags" && pair.value) pair.value.flow = true; } });
+  writeFileSync(`${IDEAS_FILE}.tmp`, `${IDEAS_HEADER}\n\n${doc.toString({ lineWidth: 0 })}`);
+  renameSync(`${IDEAS_FILE}.tmp`, IDEAS_FILE);
+}
+// Without an id: add last, so the numbers of the others stay. With one: change that idea; fields left out stay as they are.
+// `expect` is the file version the client saw.
+export function saveIdea({ id, title, description, tags, hours, print_hours, favorite, expect }) {
+  const { ideas, version } = loadIdeas();
+  const set = {};
+  if (title !== undefined || !id) {
+    set.title = String(title ?? "").replace(/\s+/g, " ").trim();
+    if (!set.title) throw new InputError("an idea needs a title");
+  }
+  if (description !== undefined || !id) set.description = String(description ?? "").replace(/\r\n/g, "\n").trim();
+  if (tags !== undefined) { const l = cleanIdeaTags(tags); set.tags = l.length ? l : undefined; }
+  if (hours !== undefined) set.hours = parseIdeaHours(hours);
+  if (print_hours !== undefined) set.print_hours = parseIdeaHours(print_hours, "print_hours", 0);
+  if (favorite !== undefined) set.favorite = favorite === true ? true : undefined;
+  const merge = (x) => Object.fromEntries(Object.entries({ ...x, ...set }).filter(([, v]) => v !== undefined));
+  if (!id) {
+    const idea = merge({ id: freeIdeaId(set.title, new Set(ideas.map((x) => x.id))) });
+    writeIdeas([...ideas, idea]);
+    return idea;
+  }
+  if (expect && expect !== version) throw new ConflictError("ideas.yaml was changed elsewhere");
+  const i = ideas.findIndex((x) => x.id === id);
+  if (i < 0) throw new ConflictError(`idea ${id} no longer exists`);
+  const next = merge(ideas[i]);
+  // Starred or unstarred: last in the list it moves to.
+  if (!!next.favorite !== !!ideas[i].favorite) { ideas.splice(i, 1); ideas.push(next); } else ideas[i] = next;
+  writeIdeas(ideas);
+  return next;
+}
+// The user's own order: every idea id, once.
+export function orderIdeas({ order, expect }) {
+  const { ideas, version } = loadIdeas();
+  if (expect && expect !== version) throw new ConflictError("ideas.yaml was changed elsewhere");
+  const byId = new Map(ideas.map((x) => [x.id, x]));
+  if (!Array.isArray(order) || order.length !== ideas.length || new Set(order).size !== order.length || !order.every((id) => byId.has(id)))
+    throw new ConflictError("the order must name every idea once");
+  writeIdeas(order.map((id) => byId.get(id)));
+}
+export function deleteIdea({ id, expect }) {
+  const { ideas, version } = loadIdeas();
+  if (expect && expect !== version) throw new ConflictError("ideas.yaml was changed elsewhere");
+  const index = ideas.findIndex((x) => x.id === id);
+  if (index < 0) throw new ConflictError(`idea ${id} no longer exists`);
+  const [idea] = ideas.splice(index, 1);
+  writeIdeas(ideas);
+  return trashAdd({ kind: "idea", label: idea.title, data: { index, idea } });
+}
+
+// Start on an idea: it becomes a project (status idea) with its title and description, and leaves the list.
+// The idea goes to the trash, so it can be put back. `note` is an extra line for the project's notes (build time).
+export function ideaToProject({ id, note, expect }) {
+  const { ideas, version } = loadIdeas();
+  if (expect && expect !== version) throw new ConflictError("ideas.yaml was changed elsewhere");
+  const idea = ideas.find((x) => x.id === id);
+  if (!idea) throw new ConflictError(`idea ${id} no longer exists`);
+  const notes = [idea.description, String(note ?? "").trim()].filter(Boolean).join("\n\n");
+  const file = saveProject({ project: { name: idea.title, notes, status: "idea" } });
+  deleteIdea({ id });
+  return file;
+}
+
 // ---------- trash: what the app deletes can be restored ----------
-// trash/trash.json lists deleted items, projects, needs and pictures (newest first); pictures and the
+// trash/trash.json lists deleted items, projects, ideas, needs and pictures (newest first); pictures and the
 // pictures of deleted projects are moved to trash/media instead of being deleted. Entries are kept
 // TRASH_DAYS days. Agents editing the YAML directly bypass this.
 export const TRASH_DIR = join(DATA, "trash");
@@ -506,6 +613,12 @@ export function restoreTrash(id) {
     for (const m of e.data.media ?? []) unstashMedia(m.stored, m.rel);
     writeFileSync(projPath(file), e.data.text);
     out = { kind: "project", file };
+  } else if (e.kind === "idea") {
+    const { ideas } = loadIdeas(), taken = new Set(ideas.map((x) => x.id)), { idea, index } = e.data;
+    const back = taken.has(idea.id) ? { ...idea, id: freeIdeaId(idea.title, taken) } : idea;
+    ideas.splice(Math.min(index, ideas.length), 0, back);
+    writeIdeas(ideas);
+    out = { kind: "idea", id: back.id };
   } else if (e.kind === "need" || e.kind === "image") {
     const proj = readProject(e.data.file);
     if (e.kind === "need") {
@@ -638,7 +751,7 @@ function cleanPlan(raw) {
     out.status = str(raw.status);
   }
   const list = (v, key) => [].concat(v ?? []).map((x) => (typeof x === "string" ? { [key]: x } : x ?? {})).filter((x) => str(x[key]));
-  if (raw.todos !== undefined) out.todos = list(raw.todos, "text").map((t) => (t.done ? { text: str(t.text), done: true } : { text: str(t.text) }));
+  if (raw.todos !== undefined) out.todos = list(raw.todos, "text").map((t) => ({ text: str(t.text), ...(str(t.group) ? { group: str(t.group) } : {}), ...(t.done ? { done: true } : {}) }));
   if (raw.links !== undefined) out.links = list(raw.links, "url").map((l) => {
     if (!/^https?:\/\/\S+$/i.test(str(l.url))) throw new InputError(`link must start with http:// or https://: ${str(l.url)}`);
     return str(l.title) ? { title: str(l.title), url: str(l.url) } : { url: str(l.url) };
@@ -818,7 +931,8 @@ export function deleteNeed({ file, index, expect }) {
 // index `from` to index `to`, or give the whole new `order` (old indexes, e.g. a sorted view to keep).
 // Drawing links that point at needs by number follow the needs.
 export const MOVABLE_LISTS = ["needs", "prints", "todos", "links", "images"];
-export function moveRow({ file, list, from, to, order: given, expect }) {
+// A to-do dropped among another group's tasks also gets that `group` ("" = no group).
+export function moveRow({ file, list, from, to, order: given, group, expect }) {
   if (!MOVABLE_LISTS.includes(list)) throw new InputError(`cannot reorder ${list}`);
   const proj = readProject(file, expect);
   const rows = [...(proj[list] ?? [])];
@@ -833,7 +947,10 @@ export function moveRow({ file, list, from, to, order: given, expect }) {
     if (!Number.isInteger(t) || t < 0 || t >= rows.length) throw new InputError(`no place ${to} in ${list}`);
     order.splice(t, 0, ...order.splice(f, 1));
   }
-  if (order.every((x, i) => x === i)) return;
+  if (list === "todos" && group !== undefined && given === undefined) {
+    const { group: _, ...row } = typeof rows[Number(from)] === "string" ? { text: rows[Number(from)] } : rows[Number(from)];
+    rows[Number(from)] = String(group).trim() ? { ...row, group: String(group).trim() } : row;
+  } else if (order.every((x, i) => x === i)) return;
   const out = { ...proj, [list]: order.map((i) => rows[i]) };
   if (list === "needs") {
     const num = new Map(order.map((old, now) => [old + 1, now + 1]));
@@ -922,11 +1039,11 @@ export function updateProjectPlan({ file, patch, expect, dryRun = false }) {
   const dropTodos = new Set((t.remove ?? []).map((ref) => find(todos, ref, "text", "to-do")));
   for (const i of dropTodos) changes.push(`remove: ${todos[i].text}`);
   const keptTodos = todos.filter((_, i) => !dropTodos.has(i));
-  for (const text of t.add ?? []) {
-    const s = String(text ?? "").trim();
+  for (const a of t.add ?? []) {
+    const s = String((a && typeof a === "object" ? a.text : a) ?? "").trim(), group = String(a?.group ?? "").trim();
     if (!s) continue;
     if (keptTodos.some((x) => norm(x.text) === norm(s))) { changes.push(`already listed: ${s}`); continue; }
-    keptTodos.push({ text: s }); changes.push(`add: ${s}`);
+    keptTodos.push(group ? { text: s, group } : { text: s }); changes.push(`add: ${s}`);
   }
   const l = p.links ?? {};
   const dropLinks = new Set((l.remove ?? []).map((ref) => find(links, ref, "url", "link")));

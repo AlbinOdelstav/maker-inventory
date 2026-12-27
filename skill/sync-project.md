@@ -66,7 +66,7 @@ Go through the whole conversation, not only the last messages. Collect:
 |---|---|
 | A to-do that is now done (printed, tested, measured, decided, ordered) | tick it (`todos.done`) |
 | A to-do that turned out wrong or got split | reword it (`todos.edit`) or remove it, but ask before removing one the user wrote |
-| New next steps, open problems, things to measure, test, buy or decide | `todos.add`: short and actionable, one thing each, no duplicate of an existing line |
+| New next steps, open problems, things to measure, test, buy or decide | `todos.add`: short and actionable, one thing each, no duplicate of an existing line. If the list has headings: `{ "text": "…", "group": "<heading>" }` |
 | The user bought or received parts | stock: `adjust <id> +n` for an existing row; a new row (specific variant, see the inventory skill) for a new part |
 | Ordered but not arrived | a to-do ("Vänta på leverans: …"), not stock |
 | Parts used up, broken, or built into this project | `adjust <id> -n`, or set `in_use` in the app/YAML |

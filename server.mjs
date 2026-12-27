@@ -10,7 +10,7 @@ import { DATA, ROOT, PROJ_DIR, SKILL_PATH, loadInventoryWithVersions, loadProjec
   copyExampleProject, adjustStock, validateAll, installSkill, skillStatus, ConflictError, InputError,
   addProjectImage, deleteProjectImage, mediaFile, IMAGE_MAX_BYTES, loadCadLibrary, cadLibraryVersion, cadWarnings,
   hookStatus, installHook, uninstallHook, CLAUDE_SETTINGS, drawingFile, guideFile, importPrints,
-  deleteNeed, moveRow, listTrash, trashVersion, restoreTrash, purgeTrash, addLogEntry, logVersion } from "./lib.mjs";
+  deleteNeed, moveRow, listTrash, trashVersion, restoreTrash, purgeTrash, addLogEntry, logVersion, loadIdeas, saveIdea, deleteIdea, ideaToProject, orderIdeas } from "./lib.mjs";
 import YAML from "yaml";
 
 const IMAGE_MIME = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", gif: "image/gif" };
@@ -20,14 +20,15 @@ import { desktopStatus, installDesktop, uninstallDesktop } from "./desktop.mjs";
 function state() {
   const { items, versions } = loadInventoryWithVersions();
   const cad = loadCadLibrary();
-  return { items, versions, projects: loadProjects(items), cad, trash: listTrash(), version: versionOf(versions), dataDir: DATA, generatedAt: new Date().toISOString(),
+  const { ideas, version: ideasVersion } = loadIdeas();
+  return { items, versions, ideas, ideasVersion, projects: loadProjects(items), cad, trash: listTrash(), version: versionOf(versions), dataDir: DATA, generatedAt: new Date().toISOString(),
     admin: { dataDir: DATA, toolDir: ROOT, snapshot: join(DATA, "overview.html"), skill: skillStatus(), skillPath: SKILL_PATH, hook: hookStatus(), hookPath: CLAUDE_SETTINGS, desktop: desktopStatus(), node: process.version,
       cadWarnings: cadWarnings(items, cad) } };
 }
 
-// Changes to inventory, projects or the CAD library all make the open page reload.
+// Changes to inventory, projects, ideas or the CAD library all make the open page reload.
 function versionOf(versions) {
-  const h = createHash("sha1").update(JSON.stringify(versions)).update(cadLibraryVersion()).update(trashVersion());
+  const h = createHash("sha1").update(JSON.stringify(versions)).update(cadLibraryVersion()).update(trashVersion()).update(loadIdeas().version);
   if (existsSync(PROJ_DIR)) for (const f of readdirSync(PROJ_DIR).filter((f) => /\.ya?ml$/.test(f)).sort()) {
     const text = readFileSync(join(PROJ_DIR, f), "utf8");
     h.update(f).update(text);
@@ -40,7 +41,7 @@ function versionOf(versions) {
 function refreshSnapshot() {
   try {
     const s = state();
-    writeFileSync(join(DATA, "overview.html"), renderApp({ snapshot: { items: s.items, projects: s.projects, cad: s.cad, generatedAt: s.generatedAt } }));
+    writeFileSync(join(DATA, "overview.html"), renderApp({ snapshot: { items: s.items, projects: s.projects, ideas: s.ideas, cad: s.cad, generatedAt: s.generatedAt } }));
   } catch { /* the snapshot is a convenience; never fail a save over it */ }
 }
 
@@ -145,7 +146,7 @@ export function startServer({ port = 4310, open = true, host = "127.0.0.1", quie
       const mv = url.pathname.match(/^\/api\/projects\/([^/]+)\/move$/);
       if (mv && req.method === "POST") {
         const body = await readJson(req);
-        moveRow({ file: decodeURIComponent(mv[1]), list: body.list, from: body.from, to: body.to, order: body.order, expect: body.expect });
+        moveRow({ file: decodeURIComponent(mv[1]), list: body.list, from: body.from, to: body.to, order: body.order, group: body.group, expect: body.expect });
         refreshSnapshot();
         return send(res, 200, { state: state() });
       }
@@ -155,6 +156,35 @@ export function startServer({ port = 4310, open = true, host = "127.0.0.1", quie
         const undo = deleteNeed({ file: decodeURIComponent(nm[1]), index: Number(nm[2]), expect: body.expect });
         refreshSnapshot();
         return send(res, 200, { undo, state: state() });
+      }
+      // Ideas: { title, description, tags, hours, print_hours, favorite }, + expect when changing or deleting one.
+      const idm = url.pathname.match(/^\/api\/ideas(?:\/([^/]+))?$/);
+      if (idm && write && !(req.method === "POST" && idm[1])) {
+        const id = idm[1] ? decodeURIComponent(idm[1]) : null;
+        const body = await readJson(req);
+        if ((req.method === "POST" && !id) || (req.method === "PUT" && id)) {
+          const idea = saveIdea({ id, title: body.title, description: body.description, tags: body.tags, hours: body.hours, print_hours: body.print_hours, favorite: body.favorite, expect: body.expect });
+          refreshSnapshot();
+          return send(res, id ? 200 : 201, { idea, state: state() });
+        }
+        if (req.method === "DELETE" && id) {
+          const undo = deleteIdea({ id, expect: body.expect });
+          refreshSnapshot();
+          return send(res, 200, { undo, state: state() });
+        }
+      }
+      if (req.method === "POST" && url.pathname === "/api/ideas/order") {
+        const body = await readJson(req);
+        orderIdeas({ order: body.order, expect: body.expect });
+        refreshSnapshot();
+        return send(res, 200, { state: state() });
+      }
+      const ipm = url.pathname.match(/^\/api\/ideas\/([^/]+)\/project$/);
+      if (ipm && req.method === "POST") {
+        const body = await readJson(req);
+        const file = ideaToProject({ id: decodeURIComponent(ipm[1]), note: body.note, expect: body.expect });
+        refreshSnapshot();
+        return send(res, 201, { file, state: state() });
       }
       // Trash: restore one entry, or delete one (or all, without an id) for good.
       const tm = url.pathname.match(/^\/api\/trash(?:\/([^/]+))?(\/restore)?$/);
